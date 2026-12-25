@@ -3,11 +3,11 @@ const $ = id => document.getElementById(id), world = $('world'), wx = world.getC
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('kaperwind.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('kaperwind.' + k, JSON.stringify(v)); } catch {} } };
 let VW = 0, VH = 0, DPR = 1, zoom = 1, mode = 'title', diff = store.get('diff', 0), mute = store.get('mute', false), kind = store.get('kind', 'duel'), now = 0; if (!MAPS[kind]) kind = 'duel';
 const cam = { x: 0, y: 0, free: false }, sel = new Set();
-const COL = ['#e9dcb8', '#2a66b8', '#b3301f', '#2c8a3c', '#d08f10', '#7a35a8'], LIGHT_COL = ['#fff3cf', '#6aa8f5', '#ff6a4f', '#6fd07c', '#ffd048', '#c78af0'], LIV = ['', 'own', 'pirate', 'green', 'gold', 'violet'], COLNAME = ['', 'Blau', 'Rot', 'Grün', 'Gold', 'Violett'];
+const COL = ['#e9dcb8', '#2a66b8', '#b3301f', '#2c8a3c', '#d08f10', '#7a35a8'], LIGHT_COL = ['#fff3cf', '#6aa8f5', '#ff6a4f', '#6fd07c', '#ffd048', '#c78af0'], LIV = ['trade', 'own', 'pirate', 'green', 'gold', 'violet'], COLNAME = ['', 'Blau', 'Rot', 'Grün', 'Gold', 'Violett'];
 const col = s => COL[s && G.look[s]], lcol = s => LIGHT_COL[s && G.look[s]], foe = s => foes(s, 1);
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
-function resize() { VW = innerWidth; VH = innerHeight; DPR = Math.min(3, devicePixelRatio || 1); over.width = VW * DPR; over.height = VH * DPR; setZoom(zoom); }
+function resize() { VW = innerWidth; VH = innerHeight; DPR = Math.min(2, devicePixelRatio || 1); over.width = VW * DPR; over.height = VH * DPR; setZoom(zoom); }
 function setZoom(z) { zoom = Math.max(.5, Math.min(2.4, z)); const w = Math.ceil(VW / zoom), h = Math.ceil(VH / zoom); if (world.width !== w || world.height !== h) { world.width = w; world.height = h; wx.imageSmoothingEnabled = false; } }
 const uiShift = () => mode === 'play' ? 45 / zoom : 0; // Kampfgeschehen etwas über die Leiste rücken
 const toScreen = (x, y, z = 0) => [(isoX(x, y) - cam.x) * zoom + VW / 2, (isoY(x, y) - z * ZS - cam.y - uiShift()) * zoom + VH / 2];
@@ -25,9 +25,10 @@ function drawWorld() {
   const w = world.width, h = world.height, L = Math.round(cam.x - w / 2), T = Math.round(cam.y + uiShift() - h / 2);
   wx.globalAlpha = 1; let budget = 3;
   for (let b = Math.floor(T / CH); b <= (T + h) / CH; b++) for (let a = Math.floor(L / CH); a <= (L + w) / CH; a++) { let c = chunk(a, b); if (!c && budget-- > 0) c = makeChunk(a, b); if (c) wx.drawImage(c, a * CH - L, b * CH - T); else { wx.fillStyle = '#1b5080'; wx.fillRect(a * CH - L, b * CH - T, CH, CH); } }
-  // Glitzern und Brandung
-  for (let b = Math.floor(T / 46); b <= (T + h) / 46; b++) for (let a = Math.floor(L / 62); a <= (L + w) / 62; a++) { const p = hash(a, b), k = Math.sin(now * (.7 + p) + p * 40); if (k < .25) continue; const x = a * 62 + p * 50, y = b * 46 + hash(b, a) * 40, q = isoToWorld(x, y); if (coast(q.x, q.y) > -.7) continue; wx.globalAlpha = (k - .25) * .6; wx.drawImage(GLINT, x - L + Math.round(k * 3), y - T); }
-  wx.fillStyle = '#f4fbf6'; for (const s of SURF) { const x = s.sx - L, y = s.sy - T; if (x < 0 || y < 0 || x > w || y > h) continue; const k = Math.sin(now * 1.3 + s.p); if (k > 0) { wx.globalAlpha = k * .55; wx.fillRect(x - 5 * k, y, 10 * k, 1); wx.fillRect(x - 2, y + 1, 5, 1); } }
+  // Glitzern und Brandung, weit herausgezoomt nicht nötig
+  const fine = zoom > .75;
+  if (fine) for (let b = Math.floor(T / 46); b <= (T + h) / 46; b++) for (let a = Math.floor(L / 62); a <= (L + w) / 62; a++) { const p = hash(a, b), k = Math.sin(now * (.7 + p) + p * 40); if (k < .25) continue; const x = a * 62 + p * 50, y = b * 46 + hash(b, a) * 40, q = isoToWorld(x, y); if (coast(q.x, q.y) > -.7) continue; wx.globalAlpha = (k - .25) * .6; wx.drawImage(GLINT, x - L + Math.round(k * 3), y - T); }
+  wx.fillStyle = '#f4fbf6'; if (fine) for (const s of SURF) { const x = s.sx - L, y = s.sy - T; if (x < 0 || y < 0 || x > w || y > h) continue; const k = Math.sin(now * 1.3 + s.p); if (k > 0) { wx.globalAlpha = k * .55; wx.fillRect(x - 5 * k, y, 10 * k, 1); wx.fillRect(x - 2, y + 1, 5, 1); } }
   for (const k of G.wake) { const x = isoX(k.x, k.y) - L, y = isoY(k.x, k.y) - T, f = 1 - k.t / 1.9, o = 3 + k.t * 6, nx = -Math.sin(k.a), ny = Math.cos(k.a), ux = isoX(nx, ny) / 45 * o, uy = isoY(nx, ny) / 45 * o; wx.globalAlpha = f * .6; for (const s of [-1, 1]) wx.fillRect(Math.round(x + ux * s) - 1, Math.round(y + uy * s), 3, 1); wx.globalAlpha = f * .28; wx.fillRect(Math.round(x) - 2, Math.round(y), 5, 2); }
   wx.globalAlpha = 1;
   if (mode !== 'title' && mode !== 'friend') for (const s of G.ships) if (sel.has(s.id) && s.hp > 0) { ring(s, L, T, '#ffe27a', 1); if (s.path.length && !s.target) { const p = s.path[s.path.length - 1]; const x = isoX(p.x, p.y) - L, y = isoY(p.x, p.y) - T; wx.strokeStyle = '#ffe27a'; wx.lineWidth = 1; wx.beginPath(); wx.ellipse(x, y, 6, 3, 0, 0, 7); wx.stroke(); } }
@@ -35,7 +36,7 @@ function drawWorld() {
   // Objekte und Schiffe nach Tiefe
   const dyn = []; for (const s of G.ships) dyn.push({ d: isoY(s.x, s.y), s }); for (const c of G.crates) dyn.push({ d: isoY(c.x, c.y), c }); dyn.sort((a, b) => a.d - b.d);
   let k = 0; const flush = d => { while (k < dyn.length && dyn[k].d < d) drawDyn(dyn[k++], L, T); };
-  for (const o of OBJ) { const x = o.sx - L, y = o.sy - T; if (o.d > -1e5) flush(o.d); if (x < -110 || x > w + 110 || y < -70 || y > h + 130) continue; const t = o.n === 'tower' && G.towers.find(t => t.o === o); if (t && t.hp < 0) continue; const sp = buildSprite(t && t.hp <= 0 ? 'ruin' : t && G.look[t.side] !== 2 ? 'tower' + G.look[t.side] : o.n, o.yaw); wx.drawImage(sp.c, Math.round(x - sp.ox), Math.round(y - sp.oy)); }
+  for (const o of OBJ) { const x = o.sx - L, y = o.sy - T; if (o.d > -1e5) flush(o.d); if (x < -110 || x > w + 110 || y < -70 || y > h + 130) continue; const t = o.n === 'tower' && G.towers.find(t => t.o === o); if (t && t.hp < 0) continue; const name = t && t.hp <= 0 ? 'ruin' : t && G.look[t.side] !== 2 ? 'tower' + G.look[t.side] : o.n; if (o.spn !== name) { o.spn = name; o.sp = buildSprite(name, o.yaw); } const sp = o.sp; wx.drawImage(sp.c, Math.round(x - sp.ox), Math.round(y - sp.oy)); }
   flush(1e9);
   for (const b of G.balls) if (b.t >= 0) { const f = Math.min(1, b.t / b.fly), x = b.x0 + (b.x1 - b.x0) * f, y = b.y0 + (b.y1 - b.y0) * f, z = b.z0 * (1 - f) + Math.sin(f * 3.14) * b.fly * 1.1 + .1, X = Math.round(isoX(x, y) - L), Y = Math.round(isoY(x, y) - T); wx.globalAlpha = .3; wx.fillStyle = '#04182c'; wx.fillRect(X - 1, Y, 3, 1); wx.globalAlpha = 1; wx.fillStyle = '#15120f'; wx.fillRect(X - 1, Y - Math.round(z * ZS) - 1, 3, 3); wx.fillStyle = '#8d8578'; wx.fillRect(X - 1, Y - Math.round(z * ZS) - 1, 1, 1); }
   for (const f of G.fx) {
@@ -45,7 +46,7 @@ function drawWorld() {
     else { const r = f.k === 'flash' ? 6 - q * 3 : f.k === 'fire' ? 5 * (1 - q) + 1 : 3 + q * (f.k === 'puff' ? 7 : 9), p = puff(f.k, r); wx.globalAlpha = f.k === 'flash' ? 1 : (1 - q) * .8; wx.drawImage(p, X - r, Y - r); }
   }
   wx.globalAlpha = 1; wx.fillStyle = '#fbfaf4';
-  if (!calm) for (const g of GULLS) { const a = now * g.s + g.p, x = Math.round(isoX(g.c.x + Math.cos(a) * g.r, g.c.y + Math.sin(a) * g.r) - L), y = Math.round(isoY(g.c.x + Math.cos(a) * g.r, g.c.y + Math.sin(a) * g.r) - T - 70), u = Math.round(Math.sin(now * 7 + g.p) * 2); wx.fillRect(x - 1, y, 3, 2); wx.fillRect(x - 4, y - u, 3, 1); wx.fillRect(x + 2, y - u, 3, 1); }
+  if (!calm && fine) for (const g of GULLS) { const a = now * g.s + g.p, x = Math.round(isoX(g.c.x + Math.cos(a) * g.r, g.c.y + Math.sin(a) * g.r) - L), y = Math.round(isoY(g.c.x + Math.cos(a) * g.r, g.c.y + Math.sin(a) * g.r) - T - 70), u = Math.round(Math.sin(now * 7 + g.p) * 2); wx.fillRect(x - 1, y, 3, 2); wx.fillRect(x - 4, y - u, 3, 1); wx.fillRect(x + 2, y - u, 3, 1); }
 }
 function ring(e, L, T, c, k) { const r = (e.tower ? 27 : SHIPLOOK[e.type].L * 20) * k + (calm ? 0 : Math.sin(now * 5) * 1.2); wx.strokeStyle = c; wx.lineWidth = 2; wx.beginPath(); wx.ellipse(isoX(e.x, e.y) - L, isoY(e.x, e.y) - T, r, r / 2, 0, 0, 7); wx.stroke(); }
 function drawDyn({ s, c }, L, T) {
@@ -59,14 +60,14 @@ function drawDyn({ s, c }, L, T) {
 function drawOver() {
   const g = ox2; g.setTransform(DPR, 0, 0, DPR, 0, 0); g.clearRect(0, 0, VW, VH); if (mode === 'title' || mode === 'friend') return;
   g.textAlign = 'center'; g.textBaseline = 'middle';
-  const bar = (x, y, w, q, side) => { g.fillStyle = '#1c0f07'; g.fillRect(x - w / 2 - 1, y - 1, w + 2, 6); g.fillStyle = side === 1 ? (q > .4 ? '#7fd05c' : '#f0b23c') : foe(side) ? '#e2492f' : '#62c6d6'; g.fillRect(x - w / 2, y, w * q, 4); };
+  const bar = (x, y, w, q, side) => { g.fillStyle = '#1c0f07'; g.fillRect(x - w / 2 - 1, y - 1, w + 2, 6); g.fillStyle = !side ? '#ffd868' : side === 1 ? (q > .4 ? '#7fd05c' : '#f0b23c') : foe(side) ? '#e2492f' : '#62c6d6'; g.fillRect(x - w / 2, y, w * q, 4); };
   for (const p of G.ports) {
     const [x, y] = toScreen(p.kx, p.ky, 2.3); if (x < -90 || x > VW + 90 || y < -30 || y > VH + 30) continue; g.font = '700 15px "Alegreya Sans",sans-serif'; const down = p.side && G.out[p.side], label = p.side && G.names[p.side] || p.name, w = g.measureText(label).width + 34;
     g.fillStyle = '#2b170a'; g.fillRect(x - w / 2 - 2, y - 13, w + 4, 26); g.fillStyle = down ? '#5d554c' : col(p.own); g.fillRect(x - w / 2, y - 11, w, 22); if (p.cap > 0) { g.fillStyle = col(p.by); g.fillRect(x - w / 2, y - 11, w * Math.min(1, p.cap), 22); }
     g.fillStyle = p.own || p.cap > .5 ? '#fff6dc' : '#3a2413'; g.fillText(label, x + 9, y + 1); for (let i = 0; i < p.m; i++) { g.fillStyle = '#2b170a'; g.fillRect(x - p.m * 6 + i * 12, y + 12, 10, 8); g.fillStyle = '#ffd868'; g.fillRect(x - p.m * 6 + i * 12 + 2, y + 13, 6, 5); } g.fillStyle = p.own || p.cap > .5 ? '#fff6dc' : '#3a2413'; g.beginPath(); g.moveTo(x - w / 2 + 7, y + 7); g.lineTo(x - w / 2 + 7, y - 7); g.lineTo(x - w / 2 + 19, y - 3); g.lineTo(x - w / 2 + 9, y + 1); g.lineTo(x - w / 2 + 9, y + 7); g.fill();
   }
   for (const t of G.towers) if (t.hp > 0 && (t.hp < t.max || foe(t.side))) { const [x, y] = toScreen(t.x, t.y, 2.2); bar(x, y, 44, t.hp / t.max, t.side); }
-  for (const s of G.ships) if (s.hp > 0) { const [x, y] = toScreen(s.x, s.y, SHIPLOOK[s.type].masts[0][1] + .55); bar(x, y, 22 + SHIPLOOK[s.type].L * 8, s.hp / s.max, s.side); }
+  for (const s of G.ships) if (s.hp > 0) { const [x, y] = toScreen(s.x, s.y, SHIPLOOK[s.type].masts[0][1] + .55); bar(x, y, 22 + SHIPLOOK[s.type].L * 8, s.hp / s.max, s.side); if (!s.side) { g.fillStyle = '#ffd868'; g.strokeStyle = '#2b170a'; g.lineWidth = 2.5; g.beginPath(); g.arc(x, y - 11, 7, 0, 7); g.fill(); g.stroke(); g.beginPath(); g.arc(x, y - 11, 3, 0, 7); g.stroke(); } }
   // Pfeil zum nächsten Ziel, wenn es außerhalb des Bildes liegt
   const f = fleet(1)[0]; if (f && mode === 'play') { const c = isoToWorld(cam.x, cam.y), list = [...G.ports.filter(p => !p.side && (!p.own || foe(p.own))).map(p => ({ x: p.kx, y: p.ky, c: col(p.own) })), ...G.towers.filter(t => foe(t.side) && t.hp > 0).map(t => ({ x: t.x, y: t.y, c: col(t.side) }))].sort((a, b) => dist(a, c) - dist(b, c)); const t = list[0]; if (t) { const [x, y] = toScreen(t.x, t.y), T = 150, B = VH - (VH < 520 ? 100 : 190), cx = VW / 2, cy = (T + B) / 2; if (x < 0 || x > VW || y < 50 || y > B + 20) { const dx = x - cx, dy = y - cy, k = Math.min((VW / 2 - 26) / Math.abs(dx || 1), ((B - T) / 2) / Math.abs(dy || 1)); g.save(); g.translate(cx + dx * k, cy + dy * k); g.rotate(Math.atan2(dy, dx)); g.beginPath(); g.moveTo(16, 0); g.lineTo(-9, 12); g.lineTo(-3, 0); g.lineTo(-9, -12); g.closePath(); g.fillStyle = t.c; g.strokeStyle = '#2b170a'; g.lineWidth = 3; g.stroke(); g.fill(); g.restore(); } } }
   if (tapFx && now - tapFx.t < .5) { const [x, y] = toScreen(tapFx.x, tapFx.y), q = (now - tapFx.t) * 2; g.strokeStyle = tapFx.c; g.globalAlpha = 1 - q; g.lineWidth = 3; g.beginPath(); g.ellipse(x, y, 10 + q * 22, 5 + q * 11, 0, 0, 7); g.stroke(); g.globalAlpha = 1; }
@@ -80,7 +81,7 @@ const mp = (x, y) => [120 + (x - y) / N * 120, (x + y) / (2 * N) * 120];
 function drawMap() {
   mx.drawImage(mapBase, 0, 0); const dot = (x, y, r, c) => { const [a, b] = mp(x, y); mx.fillStyle = '#1c0f07'; mx.fillRect(a - r - 1, b - r - 1, 2 * r + 2, 2 * r + 2); mx.fillStyle = c; mx.fillRect(a - r, b - r, 2 * r, 2 * r); };
   for (const p of G.ports) dot(p.kx, p.ky, 5, p.side && G.out[p.side] ? '#6d655c' : lcol(p.own)); for (const t of G.towers) if (t.hp > 0) dot(t.x, t.y, 3, lcol(t.side));
-  for (const s of G.ships) if (s.hp > 0) { const [a, b] = mp(s.x, s.y); mx.beginPath(); mx.arc(a, b, 4, 0, 7); mx.fillStyle = lcol(s.side); mx.strokeStyle = '#1c0f07'; mx.lineWidth = 1.5; mx.fill(); mx.stroke(); }
+  for (const s of G.ships) if (s.hp > 0) { const [a, b] = mp(s.x, s.y); mx.beginPath(); mx.arc(a, b, 4, 0, 7); mx.fillStyle = s.side ? lcol(s.side) : '#ffd868'; mx.strokeStyle = '#1c0f07'; mx.lineWidth = 1.5; mx.fill(); mx.stroke(); }
   const w = VW / zoom / 32 / N * 120, h = VH / zoom / 16 / (2 * N) * 120; mx.strokeStyle = '#ffe9a6'; mx.lineWidth = 2; mx.strokeRect(120 + cam.x / 32 / N * 120 - w / 2, cam.y / 16 / (2 * N) * 120 - h / 2, w, h);
 }
 const mapGo = e => { const r = map.getBoundingClientRect(); cam.x = ((e.clientX - r.left) / r.width - .5) * 2 * N * 32; cam.y = (e.clientY - r.top) / r.height * N * 32; cam.free = true; clampCam(); };
@@ -129,7 +130,7 @@ function drawBar() {
   $('bHome').hidden = !cam.free; $('bPort').hidden = G.out[1]; drawPort();
   const own = G.ports.some(p => !p.side && p.own === 1), h = !G.moved ? 'Tippe aufs Meer: Deine Flotte segelt dorthin.' : !own && G.t > ROUND - 100 ? 'Ankere vor einem freien Hafen, bis er deine Farbe hat.' : !G.built && G.gold[1] >= 150 && G.t > ROUND - 150 ? 'Du hast genug Gold: Baue unten ein neues Schiff.' : !G.works && G.gold[1] >= 150 && G.t < ROUND - 70 && !G.out[1] ? 'Tippe deinen Hafen an, um ihn auszubauen.' : !G.fought && G.t < ROUND - 80 ? 'Tippe ein feindliches Schiff oder einen Turm an, um anzugreifen.' : ''; $('hint').hidden = !h; if (h && $('hint').textContent !== h) $('hint').textContent = h;
 }
-$('yard').innerHTML = Object.entries(TYPES).map(([k, t]) => `<button id="b-${k}" data-t="${k}" aria-label="${t.name} bauen, ${t.cost} Gold"><em></em><canvas></canvas><u hidden></u><span>${t.name}</span><span><svg><use href="#i-gold"/></svg>${t.cost}</span></button>`).join('');
+$('yard').innerHTML = Object.entries(TYPES).filter(([, t]) => t.cost).map(([k, t]) => `<button id="b-${k}" data-t="${k}" aria-label="${t.name} bauen, ${t.cost} Gold"><em></em><canvas></canvas><u hidden></u><span>${t.name}</span><span><svg><use href="#i-gold"/></svg>${t.cost}</span></button>`).join('');
 for (const b of $('yard').children) { shipIcon(b.querySelector('canvas'), b.dataset.t); b.onclick = () => { if (mode !== 'play') return; const r = Net.act('b', b.dataset.t); if (r === 'ok') { G.built = true; sound('coin'); } else say(r === 'gold' ? 'Dafür fehlt noch Gold' : r === 'out' ? 'Dein Hafen ist gefallen, neue Schiffe gibt es nicht mehr' : 'Mehr als ' + G.max + ' Schiffe kann dein Hafen nicht versorgen'); drawBar(); }; }
 $('bAll').onclick = () => { pick(fleet(1).map(s => s.id)); sound('tick'); };
 $('bFire').onclick = () => { if (mode !== 'play') return; const r = Net.act('f'); if (r === 'none') say('Kein Gegner in Reichweite'); else if (r === 'cool') say('Die Kanoniere laden noch nach'); else G.fought = true; };
@@ -172,7 +173,7 @@ HOOK.won = (w, why) => {
 };
 
 /* ---------- Ablauf ---------- */
-function show(m) { mode = m; ptr.clear(); $('start').hidden = m !== 'title'; $('paused').hidden = m !== 'pause' && m !== 'menu'; $('friend').hidden = m !== 'friend'; $('end').hidden = m !== 'end'; for (const i of ['top', 'map', 'bar']) $(i).hidden = m === 'title' || m === 'friend'; if (m !== 'play') { port = null; $('port').hidden = $('bPort').hidden = true; $('hint').hidden = true; $('bHome').hidden = true; } }
+function show(m) { mode = m; awake(); ptr.clear(); $('start').hidden = m !== 'title'; $('paused').hidden = m !== 'pause' && m !== 'menu'; $('friend').hidden = m !== 'friend'; $('end').hidden = m !== 'end'; for (const i of ['top', 'map', 'bar']) $(i).hidden = m === 'title' || m === 'friend'; if (m !== 'play') { port = null; $('port').hidden = $('bPort').hidden = true; $('hint').hidden = true; $('bHome').hidden = true; } }
 function begin(d, net = null, opt = { kind }) { newGame(d?.diff ?? diff, d, net, opt); if (opt.look) G.look = opt.look; cardKey = ''; for (const b of $('yard').children) shipIcon(b.querySelector('canvas'), b.dataset.t); pick(fleet(1).map(s => s.id)); cam.free = false; const f = focus(); if (f) { cam.x = isoX(f.x, f.y); cam.y = isoY(f.x, f.y); } setZoom(Math.min(VW, VH) < 560 ? 1 : 1.35); show('play'); drawBar(); }
 $('bStart').onclick = () => { audio(); begin(); }; const toTitle = () => { Net.leave(); demo(); show('title'); }; $('bLeave').onclick = toTitle;
 $('bAgain').onclick = () => { if (Net.on && G.net === 'host' && G.P > 2) Net.rematch(); else if (Net.on && G.net) { $('bAgain').textContent = 'Warte auf deinen Freund …'; $('bAgain').disabled = true; Net.rematch(); } else toTitle(); };
@@ -181,7 +182,17 @@ $('bSound').onclick = () => { mute = !mute; store.set('mute', mute); if (!ac) au
 const setDiff = d => { diff = d; store.set('diff', d); for (const b of $('diff').children) { b.className = +b.dataset.d === d ? 'on' : ''; b.setAttribute('aria-pressed', +b.dataset.d === d); } }; for (const b of $('diff').children) b.onclick = () => setDiff(+b.dataset.d); setDiff([0, 1, 2].includes(diff) ? diff : 0);
 const setKind = k => { kind = k; store.set('kind', k); for (const b of document.querySelectorAll('.kinds button')) { b.classList.toggle('on', b.dataset.k === k); b.setAttribute('aria-pressed', b.dataset.k === k); } $('about').textContent = { duel: 'Zerstöre alle Kanonentürme deines Gegners, bevor deine eigenen fallen.', team: 'Zwei Kapitäne gegen zwei. Ein Team verliert, wenn beide Häfen gefallen sind.', ffa: 'Fünf Kapitäne, jeder gegen jeden. Wer alle Türme daheim verliert, scheidet aus.' }[k]; if (MAP !== k) demo(); };
 for (const b of document.querySelectorAll('.kinds button')) b.onclick = () => setKind(b.dataset.k);
-document.addEventListener('visibilitychange', () => { if (document.hidden) {  if (mode === 'play' && !G.over && !G.net) show('pause'); ac?.suspend?.(); } else ac?.resume?.(); });
+let lock = null, beat = null, locking = false;
+async function awake() { // Bildschirm anlassen, solange gespielt oder auf Freunde gewartet wird
+  const want = ['play', 'menu', 'friend'].includes(mode) && !document.hidden;
+  if (!want) { lock?.release().catch(() => {}); lock = null; return; } if (lock || locking || !navigator.wakeLock) return; locking = true;
+  try { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } catch {} locking = false;
+}
+function background(on) { // Gastgeber in einer anderen App: ein Worker taktet weiter, damit die anderen nicht stehen bleiben
+  beat?.terminate(); beat = null; if (!on) return; let last = performance.now();
+  try { beat = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),100)']))); beat.onmessage = () => { const t = performance.now(), dt = Math.min(1, (t - last) / 1000); last = t; if (Net.on && G.net === 'host') advance(dt, true); }; } catch {}
+}
+document.addEventListener('visibilitychange', () => { background(document.hidden && Net.on && G.net === 'host'); awake(); if (document.hidden) {  if (mode === 'play' && !G.over && !G.net) show('pause'); ac?.suspend?.(); } else ac?.resume?.(); });
 function demo() { newGame(1, null, null, { kind }); sel.clear(); const h = base(1); cam.x = isoX(h.x + 8, h.y - 3); cam.y = isoY(h.x + 8, h.y - 3) + 40; cam.free = false; setZoom(1); } // ruhige Kulisse hinter dem Startbild
 let todo = []; // Boden im Hintergrund vormalen, vom Heimathafen nach außen
 HOOK.map = () => {
@@ -190,9 +201,11 @@ HOOK.map = () => {
   GULLS = Array.from({ length: 7 }, (_, i) => ({ c: ISLES.filter(i => i.id)[i % ISLES.filter(i => i.id).length], r: 3 + hash(i, 3) * 6, p: hash(i, 9) * 6, s: .22 + hash(i, 4) * .15 })); makeMapBase();
 };
 let prev = 0, uiT = 0;
+// Auch auf langsamen Handys läuft das Spiel in echter Zeit: lange Bilder werden in kleine Schritte geteilt
+function advance(dt, live) { const n = Math.ceil(dt / .05), h = dt / n; for (let i = 0; i < n; i++) if (Net.on && live && G.net) Net.step(h); else if (mode === 'play' || (mode === 'end' && G.fx.length)) tick(h); }
 function frame(ms) {
-  requestAnimationFrame(frame); const dt = Math.min(.05, (ms - prev) / 1000 || 0); prev = ms; now += dt;
-  const live = mode === 'play' || mode === 'menu' || mode === 'end'; if (Net.on && live && G.net) Net.step(dt); else if (mode === 'play' || (mode === 'end' && G.fx.length)) tick(dt);
+  requestAnimationFrame(frame); const dt = Math.min(.25, (ms - prev) / 1000 || 0); prev = ms; now += dt;
+  const live = mode === 'play' || mode === 'menu' || mode === 'end'; advance(dt, live);
   if (mode === 'play' && !cam.free) { const f = focus(); if (f) { const k = 1 - Math.exp(-dt * 5); cam.x += (isoX(f.x, f.y) - cam.x) * k; cam.y += (isoY(f.x, f.y) - cam.y) * k; clampCam(); } }
   drawWorld(); drawOver();
   if ((uiT -= dt) <= 0 && mode !== 'title' && mode !== 'friend') { uiT = .12; drawMap(); if (mode === 'play' || mode === 'menu') drawBar(); if (now > toastT) $('toast').className = ''; }

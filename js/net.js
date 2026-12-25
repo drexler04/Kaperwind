@@ -141,7 +141,7 @@ const Net = (() => {
     const ids = new Set(), fresh = [];
     for (const [id, ty, side, x, y, a, v, hp, o] of m.s) {
       ids.add(id); let s = G.ships.find(s => s.id === id);
-      if (!s) { const type = KEYS[ty]; if (!type || hp <= 0 || !(side >= 1 && side <= G.P)) continue; s = { id, type, side: flip(side), x: num(x), y: num(y), a: num(a), v: 0, hp, max: TYPES[type].hp, path: [], target: null, sink: 0, ph: Math.random() * 6 }; G.ships.push(s); fresh.push(s); }
+      if (!s) { const type = KEYS[ty]; if (!type || hp <= 0 || !(side >= (type === 'trader' ? 0 : 1) && side <= G.P)) continue; s = { id, type, side: flip(side), x: num(x), y: num(y), a: num(a), v: 0, hp, max: TYPES[type].hp, path: [], target: null, sink: 0, ph: Math.random() * 6 }; G.ships.push(s); fresh.push(s); }
       if (s.hp > 0 && hp <= 0) { HOOK.sound('boom', s); for (let i = 0; i < 8; i++) smoke(s.x + rnd(-.4, .4), s.y + rnd(-.4, .4), rnd(.1, .8), i % 2 ? 'smoke' : 'fire', rnd(.6, 1.4)); }
       s.tx = num(x); s.ty = num(y); s.ta = num(a); s.v = num(v); s.hp = num(hp); s.o = o;
     }
