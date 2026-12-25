@@ -35,7 +35,7 @@ function drawWorld() {
   // Objekte und Schiffe nach Tiefe
   const dyn = []; for (const s of G.ships) dyn.push({ d: isoY(s.x, s.y), s }); for (const c of G.crates) dyn.push({ d: isoY(c.x, c.y), c }); dyn.sort((a, b) => a.d - b.d);
   let k = 0; const flush = d => { while (k < dyn.length && dyn[k].d < d) drawDyn(dyn[k++], L, T); };
-  for (const o of OBJ) { const x = o.sx - L, y = o.sy - T; if (o.d > -1e5) flush(o.d); if (x < -110 || x > w + 110 || y < -70 || y > h + 130) continue; const t = o.n === 'tower' && G.towers.find(t => t.o === o), sp = buildSprite(t && t.hp <= 0 ? 'ruin' : t && G.look[t.side] !== 2 ? 'tower' + G.look[t.side] : o.n, o.yaw); wx.drawImage(sp.c, Math.round(x - sp.ox), Math.round(y - sp.oy)); }
+  for (const o of OBJ) { const x = o.sx - L, y = o.sy - T; if (o.d > -1e5) flush(o.d); if (x < -110 || x > w + 110 || y < -70 || y > h + 130) continue; const t = o.n === 'tower' && G.towers.find(t => t.o === o); if (t && t.hp < 0) continue; const sp = buildSprite(t && t.hp <= 0 ? 'ruin' : t && G.look[t.side] !== 2 ? 'tower' + G.look[t.side] : o.n, o.yaw); wx.drawImage(sp.c, Math.round(x - sp.ox), Math.round(y - sp.oy)); }
   flush(1e9);
   for (const b of G.balls) if (b.t >= 0) { const f = Math.min(1, b.t / b.fly), x = b.x0 + (b.x1 - b.x0) * f, y = b.y0 + (b.y1 - b.y0) * f, z = b.z0 * (1 - f) + Math.sin(f * 3.14) * b.fly * 1.1 + .1, X = Math.round(isoX(x, y) - L), Y = Math.round(isoY(x, y) - T); wx.globalAlpha = .3; wx.fillStyle = '#04182c'; wx.fillRect(X - 1, Y, 3, 1); wx.globalAlpha = 1; wx.fillStyle = '#15120f'; wx.fillRect(X - 1, Y - Math.round(z * ZS) - 1, 3, 3); wx.fillStyle = '#8d8578'; wx.fillRect(X - 1, Y - Math.round(z * ZS) - 1, 1, 1); }
   for (const f of G.fx) {
@@ -63,7 +63,7 @@ function drawOver() {
   for (const p of G.ports) {
     const [x, y] = toScreen(p.kx, p.ky, 2.3); if (x < -90 || x > VW + 90 || y < -30 || y > VH + 30) continue; g.font = '700 15px "Alegreya Sans",sans-serif'; const down = p.side && G.out[p.side], label = p.side && G.names[p.side] || p.name, w = g.measureText(label).width + 34;
     g.fillStyle = '#2b170a'; g.fillRect(x - w / 2 - 2, y - 13, w + 4, 26); g.fillStyle = down ? '#5d554c' : col(p.own); g.fillRect(x - w / 2, y - 11, w, 22); if (p.cap > 0) { g.fillStyle = col(p.by); g.fillRect(x - w / 2, y - 11, w * Math.min(1, p.cap), 22); }
-    g.fillStyle = p.own || p.cap > .5 ? '#fff6dc' : '#3a2413'; g.fillText(label, x + 9, y + 1); g.beginPath(); g.moveTo(x - w / 2 + 7, y + 7); g.lineTo(x - w / 2 + 7, y - 7); g.lineTo(x - w / 2 + 19, y - 3); g.lineTo(x - w / 2 + 9, y + 1); g.lineTo(x - w / 2 + 9, y + 7); g.fill();
+    g.fillStyle = p.own || p.cap > .5 ? '#fff6dc' : '#3a2413'; g.fillText(label, x + 9, y + 1); for (let i = 0; i < p.m; i++) { g.fillStyle = '#2b170a'; g.fillRect(x - p.m * 6 + i * 12, y + 12, 10, 8); g.fillStyle = '#ffd868'; g.fillRect(x - p.m * 6 + i * 12 + 2, y + 13, 6, 5); } g.fillStyle = p.own || p.cap > .5 ? '#fff6dc' : '#3a2413'; g.beginPath(); g.moveTo(x - w / 2 + 7, y + 7); g.lineTo(x - w / 2 + 7, y - 7); g.lineTo(x - w / 2 + 19, y - 3); g.lineTo(x - w / 2 + 9, y + 1); g.lineTo(x - w / 2 + 9, y + 7); g.fill();
   }
   for (const t of G.towers) if (t.hp > 0 && (t.hp < t.max || foe(t.side))) { const [x, y] = toScreen(t.x, t.y, 2.2); bar(x, y, 44, t.hp / t.max, t.side); }
   for (const s of G.ships) if (s.hp > 0) { const [x, y] = toScreen(s.x, s.y, SHIPLOOK[s.type].masts[0][1] + .55); bar(x, y, 22 + SHIPLOOK[s.type].L * 8, s.hp / s.max, s.side); }
@@ -105,9 +105,11 @@ function tap(sx, sy) {
   let best = null, bd = Math.max(30, 30 * zoom); for (const s of G.ships) if (s.hp > 0 && (s.side === 1 || foe(s.side))) { const d = near(s, .4) - (s.side !== 1 ? 6 : 0); if (d < bd) { bd = d; best = s; } }
   for (const t of G.towers) if (foe(t.side) && t.hp > 0) { const d = near(t, .6); if (d < bd) { bd = d; best = t; } }
   if (best?.side === 1) { pick([best.id]); sound('tick'); return; }
-  const mine = chosen(); if (!mine.length) { say('Wähle zuerst ein Schiff aus'); return; }
-  if (best) { Net.act('a', mine, best); mark(best, '#ff5a3c'); G.moved = true; G.fought = true; sound('tick'); return; }
-  let p = isoToWorld(...toIso(sx, sy)); for (const q of G.ports) { const [x, y] = toScreen(q.kx, q.ky, .5), [u, v] = toScreen(q.kx, q.ky, 2.3); if (Math.hypot(x - sx, y - sy) < 44 * Math.max(1, zoom) || (Math.abs(u - sx) < 62 && Math.abs(v - sy) < 20)) p = { x: q.dx, y: q.dy }; }
+  const mine = chosen(); if (!mine.length && !G.ports.some(q => q.own === 1)) { say('Wähle zuerst ein Schiff aus'); return; }
+  if (best && mine.length) { Net.act('a', mine, best); mark(best, '#ff5a3c'); G.moved = true; G.fought = true; sound('tick'); return; }
+  let p = isoToWorld(...toIso(sx, sy)), hit = null; for (const q of G.ports) { const [x, y] = toScreen(q.kx, q.ky, .5), [u, v] = toScreen(q.kx, q.ky, 2.3); if (Math.hypot(x - sx, y - sy) < 44 * Math.max(1, zoom) || (Math.abs(u - sx) < 62 && Math.abs(v - sy) < 20)) { p = { x: q.dx, y: q.dy }; hit = q; } }
+  if (hit && hit.own === 1 && !(hit.side && G.out[1])) { openPort(hit); sound('tick'); return; }
+  if (port) { port = null; drawPort(); } if (!mine.length) { say('Wähle zuerst ein Schiff aus'); return; }
   p.x = Math.max(2, Math.min(N - 2, p.x)); p.y = Math.max(2, Math.min(N - 2, p.y)); p = nearestSea(p.x, p.y); Net.act('m', mine, p); mark(p, '#ffe27a'); G.moved = true; sound('tick');
 }
 const mark = (p, c) => { tapFx = { x: p.x, y: p.y, c, t: now }; }, chosen = () => fleet(1).filter(s => sel.has(s.id));
@@ -124,14 +126,26 @@ function drawBar() {
   $('bAll').className = f.length > 1 && f.every(s => sel.has(s.id)) ? 'on' : '';
   for (const b of $('yard').children) { const t = b.dataset.t, q = G.queue[1], n = q.filter(x => x.type === t).length; b.className = G.gold[1] < TYPES[t].cost ? 'no' : ''; b.querySelector('u').hidden = !n; b.querySelector('u').textContent = n; b.style.setProperty('--p', q[0]?.type === t ? (1 - q[0].t / q[0].T) * 100 + '%' : '0%'); }
   $('cool').style.setProperty('--h', G.cool[1] / 14 * 100 + '%'); $('gold').textContent = Math.floor(G.gold[1]); $('inc').textContent = '+' + income(1) + '/s'; const t = Math.ceil(G.t); $('time').textContent = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); const best = teams().filter(t => t !== 1).sort((a, b) => teamPts(b) - teamPts(a))[0]; $('ptA').textContent = teamPts(1); $('ptB').textContent = teamPts(best); $('ptA').style.color = lcol(1); $('ptB').style.color = lcol(best);
-  $('bHome').hidden = !cam.free;
-  const own = G.ports.some(p => !p.side && p.own === 1), h = !G.moved ? 'Tippe aufs Meer: Deine Flotte segelt dorthin.' : !own && G.t > 200 ? 'Ankere vor einem freien Hafen, bis er deine Farbe hat.' : !G.built && G.gold[1] >= 150 && G.t > 150 ? 'Du hast genug Gold: Baue unten ein neues Schiff.' : !G.fought && G.t < 220 ? 'Tippe ein feindliches Schiff oder einen Turm an, um anzugreifen.' : ''; $('hint').hidden = !h; if (h && $('hint').textContent !== h) $('hint').textContent = h;
+  $('bHome').hidden = !cam.free; $('bPort').hidden = G.out[1]; drawPort();
+  const own = G.ports.some(p => !p.side && p.own === 1), h = !G.moved ? 'Tippe aufs Meer: Deine Flotte segelt dorthin.' : !own && G.t > 200 ? 'Ankere vor einem freien Hafen, bis er deine Farbe hat.' : !G.built && G.gold[1] >= 150 && G.t > 150 ? 'Du hast genug Gold: Baue unten ein neues Schiff.' : !G.works && G.gold[1] >= 150 && G.t < 230 && !G.out[1] ? 'Tippe deinen Hafen an, um ihn auszubauen.' : !G.fought && G.t < 220 ? 'Tippe ein feindliches Schiff oder einen Turm an, um anzugreifen.' : ''; $('hint').hidden = !h; if (h && $('hint').textContent !== h) $('hint').textContent = h;
 }
 $('yard').innerHTML = Object.entries(TYPES).map(([k, t]) => `<button id="b-${k}" data-t="${k}" aria-label="${t.name} bauen, ${t.cost} Gold"><em></em><canvas></canvas><u hidden></u><span>${t.name}</span><span><svg><use href="#i-gold"/></svg>${t.cost}</span></button>`).join('');
 for (const b of $('yard').children) { shipIcon(b.querySelector('canvas'), b.dataset.t); b.onclick = () => { if (mode !== 'play') return; const r = Net.act('b', b.dataset.t); if (r === 'ok') { G.built = true; sound('coin'); } else say(r === 'gold' ? 'Dafür fehlt noch Gold' : r === 'out' ? 'Dein Hafen ist gefallen, neue Schiffe gibt es nicht mehr' : 'Mehr als ' + G.max + ' Schiffe kann dein Hafen nicht versorgen'); drawBar(); }; }
 $('bAll').onclick = () => { pick(fleet(1).map(s => s.id)); sound('tick'); };
 $('bFire').onclick = () => { if (mode !== 'play') return; const r = Net.act('f'); if (r === 'none') say('Kein Gegner in Reichweite'); else if (r === 'cool') say('Die Kanoniere laden noch nach'); else G.fought = true; };
 $('bHome').onclick = () => { cam.free = false; };
+// Hafen ausbauen: kleines Fenster über der Leiste, das Spiel läuft weiter
+let port = null;
+function openPort(p) { port = p; drawPort(); }
+function drawPort() {
+  if (port && (port.own !== 1 || (port.side && G.out[1]))) port = null; $('port').hidden = !port; if (!port) return;
+  $('portN').textContent = port.name; $('portG').textContent = '+' + (3 + WORKS.market.gold * port.m) + ' Gold/s';
+  for (const b of $('works').children) { const k = b.dataset.w, W = WORKS[k], n = level(port, k), c = W.cost[n]; b.className = c === undefined ? 'max' : G.gold[1] < c ? 'no' : ''; b.querySelector('b').textContent = W.name + (W.cost.length > 1 ? ' ' + n + '/' + W.cost.length : ''); b.querySelector('em').textContent = c === undefined ? 'Fertig' : c + ' Gold'; }
+}
+for (const b of $('works').children) b.onclick = () => { if (!port || mode !== 'play') return; const k = b.dataset.w, r = Net.act('u', port, k); if (r === 'ok') { G.works = true; sound('coin'); say({ market: 'Der Markt wächst: +2 Gold pro Sekunde', tower: 'Ein neuer Turm wird gebaut', yard: 'Die Werft arbeitet jetzt schneller' }[k]); } else if (r === 'gold') say('Dafür fehlt noch Gold'); else if (r === 'max') say('Das ist hier schon voll ausgebaut'); drawBar(); };
+$('portX').onclick = () => { port = null; drawPort(); };
+$('portGo').onclick = () => { const m = chosen(); if (!port) return; if (!m.length) { say('Wähle zuerst ein Schiff aus'); return; } const p = nearestSea(port.dx, port.dy); Net.act('m', m, p); mark(p, '#ffe27a'); G.moved = true; port = null; drawPort(); };
+$('bPort').onclick = () => { const h = base(1); if (port === h) { port = null; drawPort(); return; } openPort(h); cam.free = true; cam.x = isoX(h.kx, h.ky); cam.y = isoY(h.kx, h.ky); drawBar(); };
 let toastT = 0; function say(t) { $('toast').textContent = t; $('toast').className = 'on'; toastT = now + 2.4; }
 
 /* ---------- Ton ---------- */
@@ -158,14 +172,14 @@ HOOK.won = (w, why) => {
 };
 
 /* ---------- Ablauf ---------- */
-function show(m) { mode = m; ptr.clear(); $('start').hidden = m !== 'title'; $('paused').hidden = m !== 'pause' && m !== 'menu'; $('friend').hidden = m !== 'friend'; $('end').hidden = m !== 'end'; for (const i of ['top', 'map', 'bar']) $(i).hidden = m === 'title' || m === 'friend'; if (m !== 'play') { $('hint').hidden = true; $('bHome').hidden = true; } }
+function show(m) { mode = m; ptr.clear(); $('start').hidden = m !== 'title'; $('paused').hidden = m !== 'pause' && m !== 'menu'; $('friend').hidden = m !== 'friend'; $('end').hidden = m !== 'end'; for (const i of ['top', 'map', 'bar']) $(i).hidden = m === 'title' || m === 'friend'; if (m !== 'play') { port = null; $('port').hidden = $('bPort').hidden = true; $('hint').hidden = true; $('bHome').hidden = true; } }
 function begin(d, net = null, opt = { kind }) { newGame(d?.diff ?? diff, d, net, opt); if (opt.look) G.look = opt.look; cardKey = ''; for (const b of $('yard').children) shipIcon(b.querySelector('canvas'), b.dataset.t); pick(fleet(1).map(s => s.id)); cam.free = false; const f = focus(); if (f) { cam.x = isoX(f.x, f.y); cam.y = isoY(f.x, f.y); } setZoom(Math.min(VW, VH) < 560 ? 1 : 1.35); show('play'); drawBar(); }
 $('bStart').onclick = () => { audio(); begin(); }; const toTitle = () => { Net.leave(); demo(); show('title'); }; $('bLeave').onclick = toTitle;
 $('bAgain').onclick = () => { if (Net.on && G.net === 'host' && G.P > 2) Net.rematch(); else if (Net.on && G.net) { $('bAgain').textContent = 'Warte auf deinen Freund …'; $('bAgain').disabled = true; Net.rematch(); } else toTitle(); };
 $('bPause').onclick = () => { if (mode === 'play' && !G.over) { $('pauseT').textContent = G.net ? 'Kurs halten!' : 'Pause'; $('pauseP').hidden = !G.net; $('pauseP').textContent = G.P > 2 ? (G.net === 'host' ? 'Das Spiel läuft weiter. Gehst du, endet es für alle.' : 'Das Spiel läuft weiter. Gehst du, übernimmt der Computer deine Flotte.') : 'Gegen einen Freund läuft das Spiel weiter.'; show(G.net ? 'menu' : 'pause'); } }; $('bResume').onclick = () => { audio(); show('play'); }; $('bQuit').onclick = () => { if (G.net && G.P > 2) toTitle(); else if (G.net === 'guest') { Net.act('q'); show('play'); } else finish(2, 'quit'); };
 $('bSound').onclick = () => { mute = !mute; store.set('mute', mute); if (!ac) audio(); if (master) master.gain.value = mute ? 0 : .7; snd(); }; const snd = () => $('uSound').setAttribute('href', mute ? '#i-mute' : '#i-sound'); snd();
 const setDiff = d => { diff = d; store.set('diff', d); for (const b of $('diff').children) { b.className = +b.dataset.d === d ? 'on' : ''; b.setAttribute('aria-pressed', +b.dataset.d === d); } }; for (const b of $('diff').children) b.onclick = () => setDiff(+b.dataset.d); setDiff([0, 1, 2].includes(diff) ? diff : 0);
-const setKind = k => { kind = k; store.set('kind', k); for (const b of document.querySelectorAll('.kinds button')) { b.classList.toggle('on', b.dataset.k === k); b.setAttribute('aria-pressed', b.dataset.k === k); } $('about').textContent = { duel: 'Zerstöre die drei Kanonentürme deines Gegners, bevor deine eigenen fallen.', team: 'Zwei Kapitäne gegen zwei. Ein Team verliert, wenn beide Häfen gefallen sind.', ffa: 'Fünf Kapitäne, jeder gegen jeden. Wer alle drei Türme verliert, scheidet aus.' }[k]; if (MAP !== k) demo(); };
+const setKind = k => { kind = k; store.set('kind', k); for (const b of document.querySelectorAll('.kinds button')) { b.classList.toggle('on', b.dataset.k === k); b.setAttribute('aria-pressed', b.dataset.k === k); } $('about').textContent = { duel: 'Zerstöre alle Kanonentürme deines Gegners, bevor deine eigenen fallen.', team: 'Zwei Kapitäne gegen zwei. Ein Team verliert, wenn beide Häfen gefallen sind.', ffa: 'Fünf Kapitäne, jeder gegen jeden. Wer alle Türme daheim verliert, scheidet aus.' }[k]; if (MAP !== k) demo(); };
 for (const b of document.querySelectorAll('.kinds button')) b.onclick = () => setKind(b.dataset.k);
 document.addEventListener('visibilitychange', () => { if (document.hidden) {  if (mode === 'play' && !G.over && !G.net) show('pause'); ac?.suspend?.(); } else ac?.resume?.(); });
 function demo() { newGame(1, null, null, { kind }); sel.clear(); const h = base(1); cam.x = isoX(h.x + 8, h.y - 3); cam.y = isoY(h.x + 8, h.y - 3) + 40; cam.free = false; setZoom(1); } // ruhige Kulisse hinter dem Startbild

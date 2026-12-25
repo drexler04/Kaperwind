@@ -54,6 +54,8 @@ function settle() {
       ROADS.push([I.x, I.y, k.x, k.y]);
       add('kontor', k.x, k.y, { yaw: I.ang * DEG }); add('pier', w.x - c * .35, w.y - s * .35, { yaw: I.ang * DEG, flat: true }); taken.push([k.x, k.y, 1.25]);
       for (const a of I.tow || []) { const p = shore(I, a, .85); TOWERS.push(add('tower', p.x, p.y, { side: I.side })); taken.push([p.x, p.y, .9]); ROADS.push([I.x, I.y, p.x, p.y]); }
+      // Zwei Bauplätze für Türme links und rechts vom Hafen
+      for (const a of [-1, 1]) { const p = shore(I, I.ang + a * (I.side ? 17 : 27), .85); TOWERS.push(add('tower', p.x, p.y, { side: I.side, slot: I.id })); taken.push([p.x, p.y, .7]); }
       if (I.side === 2) { add('castle', I.x, I.y); taken.push([I.x, I.y, 1.6]); }
       else {
         ROADS.push([I.x - 3, I.y, I.x, I.y], [I.x, I.y - 3.4, I.x, I.y + 3.4]);
