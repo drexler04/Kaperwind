@@ -1,6 +1,6 @@
 # Kaperwind
 
-Seeschlacht im Browser: Segelschiffe, Kanonen, fünf Minuten pro Runde. Gegen den Computer oder per Code gegen einen Freund.
+Seeschlacht im Browser: Segelschiffe, Kanonen, fünf Minuten pro Runde. 1 gegen 1, 2 gegen 2 oder zu fünft jeder gegen jeden, gegen den Computer oder per Code mit Freunden.
 
 Reines HTML, CSS und JavaScript ohne Build-Schritt. Zum Ausprobieren den Ordner mit einem beliebigen Webserver öffnen, z. B. `python3 -m http.server`.
 

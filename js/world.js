@@ -1,28 +1,51 @@
 // Inselwelt: Küstenabstand als Höhenfeld, Bodenmalerei in Kacheln, Städte, Wegfindung.
-const N = 64, DEG = Math.PI / 180;
+const DEG = Math.PI / 180;
+let N = 64, MAP = ''; // Kartengröße in Kacheln, geladene Karte
 const vnoise = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, s = u * u * (3 - 2 * u), t = v * v * (3 - 2 * v); return (hash(i, j) * (1 - s) + hash(i + 1, j) * s) * (1 - t) + (hash(i, j + 1) * (1 - s) + hash(i + 1, j + 1) * s) * t; };
-// side: 1 = Spieler, 2 = Computer, 0 = freier Hafen zum Erobern. tow = Winkel der Kanonentürme
-const ISLES = [
-  { id: 'home', name: 'Neuhaven', side: 1, x: 15, y: 47, r: 8.6, ang: 0, tow: [38, -38, -80] },
-  { id: 'fort', name: 'Rabenklippe', side: 2, x: 47, y: 15, r: 8.6, ang: 90, tow: [52, 128, 170] },
-  { id: 'albrecht', name: 'Port Albrecht', side: 0, x: 47, y: 47, r: 7.4, ang: 225 },
-  { id: 'aurelia', name: 'Santa Aurelia', side: 0, x: 16, y: 16, r: 7.4, ang: 45 },
-  { x: 32, y: 32, r: 3.8 }, { x: 32, y: 7, r: 2.7 }, { x: 7, y: 32, r: 2.7 }, { x: 57, y: 32, r: 3 }, { x: 32, y: 57, r: 3 }, { x: 42, y: 33, r: 1.9 }, { x: 33, y: 42, r: 1.9 },
-];
+// side: 1 bis 5 = Heimathafen dieses Platzes, 0 = freier Hafen. tow = Winkel der Kanonentürme.
+// Jede Karte ist gespiegelt oder gedreht aufgebaut, damit alle Plätze gleich weite Wege haben.
+const mirror = L => L.flatMap(i => [i, { ...i, x: i.y, y: i.x }]);
+const HOMES = ['Neuhaven', 'Rabenklippe', 'Sturmfels', 'Königsbucht', 'Perlensand'], HAVENS = ['Port Albrecht', 'Santa Aurelia', 'San Telmo', 'Kap Linden', 'Elsterhafen'];
+const MAPS = {
+  duel: { n: 64, seats: 2, isles: [
+    { id: 'b1', side: 1, x: 15, y: 47, r: 8.6, ang: 0, tow: [38, -38, -80] }, { id: 'b2', side: 2, x: 47, y: 15, r: 8.6, ang: 90, tow: [52, 128, 170] },
+    { id: 'p0', side: 0, x: 47, y: 47, r: 7.4, ang: 225 }, { id: 'p1', side: 0, x: 16, y: 16, r: 7.4, ang: 45 },
+    { x: 32, y: 32, r: 3.8 }, { x: 32, y: 7, r: 2.7 }, { x: 7, y: 32, r: 2.7 }, { x: 57, y: 32, r: 3 }, { x: 32, y: 57, r: 3 }, { x: 42, y: 33, r: 1.9 }, { x: 33, y: 42, r: 1.9 }] },
+  // Verbündete liegen nebeneinander: 1 und 3 gegen 2 und 4
+  team: { n: 82, seats: 4, isles: [
+    { id: 'b1', side: 1, x: 14, y: 48, r: 8, ang: 0, tow: [38, -38, -80] }, { id: 'b2', side: 2, x: 48, y: 14, r: 8, ang: 90, tow: [52, 128, 170] },
+    { id: 'b3', side: 3, x: 34, y: 68, r: 8, ang: -60, tow: [-18, -102, -150] }, { id: 'b4', side: 4, x: 68, y: 34, r: 8, ang: 150, tow: [108, 192, 240] },
+    { id: 'p0', side: 0, x: 41, y: 41, r: 6, ang: 45 }, { id: 'p1', side: 0, x: 17, y: 17, r: 6.6, ang: 45 }, { id: 'p2', side: 0, x: 65, y: 65, r: 6.6, ang: 225 },
+    ...mirror([{ x: 31, y: 7, r: 2.6 }, { x: 74, y: 51, r: 2.7 }, { x: 54, y: 32, r: 2 }]), { x: 29, y: 29, r: 2.2 }] },
+  ffa: { n: 98, seats: 5, isles: [0, 1, 2, 3, 4].flatMap(k => {
+    const a = 135 + 72 * k, P = (d, r) => ({ x: 49 + Math.cos(d * DEG) * r, y: 49 + Math.sin(d * DEG) * r });
+    return [{ id: 'b' + (k + 1), side: k + 1, ...P(a, 34), r: 7.6, rot: a, ang: a + 180, tow: [a + 222, a + 138, a + 268] }, { id: 'p' + k, side: 0, ...P(a + 36, 18.5), r: 5.6, rot: a, ang: a + 36 }, { ...P(a + 36, 41), r: 2.6, rot: a }];
+  }).concat({ x: 49, y: 49, r: 3 }) },
+};
+let ISLES = [];
 // > 0 Land, < 0 Wasser, ungefähr in Kacheln Abstand zur Küste
-function coastRaw(x, y) { let b = -20; for (const i of ISLES) { const d = Math.hypot(x - i.x, y - i.y); if (d < i.r + 14) b = Math.max(b, i.r - d + (vnoise(x * .28 + i.x, y * .28) - .5) * i.r * .62 + (vnoise(x * .9, y * .9 + 40) - .5) * 1.3); } return b; }
-const GR = 3, GN = N * GR + 1, FIELD = new Float32Array(GN * GN);
-for (let j = 0; j < GN; j++) for (let i = 0; i < GN; i++) FIELD[j * GN + i] = coastRaw(i / GR, j / GR);
+// Duell und 2 gegen 2 sind exakt gespiegelt, die Fünferkarte (rot) ist exakt gedreht: So ist kein Platz im Vorteil
+function coastRaw(x, y) {
+  let b = -20; if (MAP !== 'ffa' && x > y) [x, y] = [y, x];
+  for (const i of ISLES) {
+    const d = Math.hypot(x - i.x, y - i.y); if (d >= i.r + 14) continue; let u = x, v = y, o = i.x;
+    if (MAP === 'ffa') { const c = Math.cos(-(i.rot || 0) * DEG), s = Math.sin(-(i.rot || 0) * DEG); u = 100 + (x - i.x) * c - (y - i.y) * s; v = 100 + (x - i.x) * s + (y - i.y) * c; o = i.r * 7; }
+    b = Math.max(b, i.r - d + (vnoise(u * .28 + o, v * .28) - .5) * i.r * .62 + (vnoise(u * .9, v * .9 + 40) - .5) * 1.3);
+  }
+  return b;
+}
+const GR = 3; let GN = 0, FIELD;
+function makeField() { GN = N * GR + 1; FIELD = new Float32Array(GN * GN); for (let j = 0; j < GN; j++) for (let i = 0; i < GN; i++) FIELD[j * GN + i] = coastRaw(i / GR, j / GR); }
 function coast(x, y) { const m = GN - 1.01, X = Math.max(0, Math.min(m, x * GR)), Y = Math.max(0, Math.min(m, y * GR)), out = (Math.abs(X - x * GR) + Math.abs(Y - y * GR)) / GR, i = X | 0, j = Y | 0, u = X - i, v = Y - j, o = j * GN + i; return (FIELD[o] * (1 - u) + FIELD[o + 1] * u) * (1 - v) + (FIELD[o + GN] * (1 - u) + FIELD[o + GN + 1] * u) * v - out; }
 const sailable = (x, y) => x > 1 && y > 1 && x < N - 1 && y < N - 1 && coast(x, y) < -.75;
 
 /* Städte, Wege, Bewuchs */
-const OBJ = [], ROADS = [], FIELDS = [], TOWNS = {}, TOWERS = [];
+let OBJ = [], ROADS = [], FIELDS = [], TOWNS = {}, TOWERS = [];
 const add = (n, x, y, o = {}) => { const e = { n, x, y, yaw: 0, ...o }; OBJ.push(e); return e; };
 // Von der Inselmitte nach außen: erste Stelle, an der der Küstenabstand unter want fällt
 function shore(isl, deg, want) { const c = Math.cos(deg * DEG), s = Math.sin(deg * DEG); let d = 2; while (d < isl.r + 9 && coast(isl.x + c * d, isl.y + s * d) > want) d += .1; return { x: isl.x + c * d, y: isl.y + s * d }; }
-{
-  const r = rng(1602), taken = [];
+function settle() {
+  const r = rng(1602), taken = []; OBJ = []; ROADS = []; FIELDS = []; TOWNS = {}; TOWERS = [];
   const free = (x, y, d) => taken.every(t => Math.hypot(t[0] - x, t[1] - y) > d + t[2]) && ROADS.every(q => segDist(x, y, q) > d * .5 + .28);
   for (const I of ISLES) {
     if (I.id) {
@@ -47,10 +70,10 @@ function shore(isl, deg, want) { const c = Math.cos(deg * DEG), s = Math.sin(deg
       add(c < 1.4 ? (r() < .8 ? 'palm' + (r() * 3 | 0) : 'rock') : r() < .2 ? 'bush' : r() < .25 ? 'palm' + (r() * 3 | 0) : 'tree' + (r() * 2 | 0), x, y);
     }
   }
+  for (const o of OBJ) { o.sx = isoX(o.x, o.y); o.sy = isoY(o.x, o.y); o.d = o.flat ? -1e6 : o.sy; }
+  OBJ.sort((a, b) => a.d - b.d);
 }
 function segDist(x, y, [a, b, c, d]) { const u = c - a, v = d - b, t = Math.max(0, Math.min(1, ((x - a) * u + (y - b) * v) / (u * u + v * v || 1))); return Math.hypot(x - a - u * t, y - b - v * t); }
-for (const o of OBJ) { o.sx = isoX(o.x, o.y); o.sy = isoY(o.x, o.y); o.d = o.flat ? -1e6 : o.sy; }
-OBJ.sort((a, b) => a.d - b.d);
 
 /* Boden: Kacheln, nach und nach gemalt (makeChunk), damit das Handy nicht ruckelt */
 const CH = 128, _chunks = new Map();
@@ -80,14 +103,17 @@ function makeChunk(cx, cy) {
   }
   g.putImageData(im, 0, 0); _chunks.set(cx * 1000 + cy, c); return c;
 }
-const SURF = []; for (let j = 0; j < N * 2; j++) for (let i = 0; i < N * 2; i++) { const x = i / 2 + hash(i, j) * .5, y = j / 2 + hash(j, i) * .5, c = coast(x, y); if (c < -.1 && c > -.55) SURF.push({ sx: isoX(x, y), sy: isoY(x, y), p: hash(i + 5, j) * 6.28 }); }
+let SURF = [];
+function makeSurf() { SURF = []; for (let j = 0; j < N * 2; j++) for (let i = 0; i < N * 2; i++) { const x = i / 2 + hash(i, j) * .5, y = j / 2 + hash(j, i) * .5, c = coast(x, y); if (c < -.1 && c > -.55) SURF.push({ sx: isoX(x, y), sy: isoY(x, y), p: hash(i + 5, j) * 6.28 }); } }
 
 /* Wegfindung: A* auf dem Kachelraster, danach geglättet */
-const PASS = new Uint8Array(N * N), NEAR = new Uint8Array(N * N);
-for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const c = coast(i + .5, j + .5); PASS[j * N + i] = i > 1 && j > 1 && i < N - 2 && j < N - 2 && c < -1.1 ? 1 : 0; NEAR[j * N + i] = c > -2.2 ? 1 : 0; }
+let PASS, NEAR;
+function makePass() { PASS = new Uint8Array(N * N); NEAR = new Uint8Array(N * N); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const c = coast(i + .5, j + .5); PASS[j * N + i] = i > 1 && j > 1 && i < N - 2 && j < N - 2 && c < -1.1 ? 1 : 0; NEAR[j * N + i] = c > -2.2 ? 1 : 0; } }
 function nearestSea(x, y) { const i = Math.max(0, Math.min(N - 1, x | 0)), j = Math.max(0, Math.min(N - 1, y | 0)); if (PASS[j * N + i]) return { x, y }; let b = null, bd = 1e9; for (let v = 0; v < N; v++) for (let u = 0; u < N; u++) if (PASS[v * N + u]) { const d = (u + .5 - x) ** 2 + (v + .5 - y) ** 2; if (d < bd) { bd = d; b = { x: u + .5, y: v + .5 }; } } return b; }
 function clear(a, b) { const d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.ceil(d * 3); for (let i = 1; i <= n; i++) if (!sailable(a.x + (b.x - a.x) * i / n, a.y + (b.y - a.y) * i / n)) return false; return true; }
-function findPath(a, b) {
+// Auf gespiegelten Karten wird immer in derselben Hälfte gesucht, damit beide Teams gleiche Wege bekommen
+function findPath(a, b) { const m = p => ({ x: p.y, y: p.x }); return MAP !== 'ffa' && a.x > a.y ? searchPath(m(a), m(b)).map(m) : searchPath(a, b); }
+function searchPath(a, b) {
   b = nearestSea(b.x, b.y); if (clear(a, b)) return [b]; const s0 = nearestSea(a.x, a.y), S = (s0.y | 0) * N + (s0.x | 0), T = (b.y | 0) * N + (b.x | 0);
   const g = new Float32Array(N * N).fill(1e9), from = new Int32Array(N * N).fill(-1), done = new Uint8Array(N * N), heap = [[0, S]]; g[S] = 0;
   const push = e => { let i = heap.push(e) - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= e[0]) break; heap[i] = heap[p]; i = p; } heap[i] = e; };
@@ -98,4 +124,11 @@ function findPath(a, b) {
   }
   if (from[T] < 0) return [b]; const p = [b]; for (let c = from[T]; c >= 0 && c !== S; c = from[c]) p.unshift({ x: c % N + .5, y: (c / N | 0) + .5 });
   const out = []; let cur = a, i = 0; while (i < p.length) { let k = i; while (k + 1 < p.length && clear(cur, p[k + 1])) k++; out.push(p[k]); cur = p[k]; i = k + 1; } return out;
+}
+
+/* Karte wechseln */
+function loadMap(kind) {
+  if (MAP === kind) return; MAP = kind; const M = MAPS[kind]; N = M.n; let p = 0;
+  ISLES = M.isles.map(i => i.id ? { ...i, name: i.side ? HOMES[i.side - 1] : HAVENS[p++] } : i);
+  makeField(); settle(); makeSurf(); makePass(); _chunks.clear(); HOOK.map?.();
 }

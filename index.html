@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <title>Kaperwind</title>
-<meta name="claude:search" content="Seeschlacht-Spiel im Browser: ein Echtzeit-Strategiespiel mit Segelschiffen und Kanonen in isometrischer 90er-Jahre-Grafik. Man tippt Schiffe an, schickt sie übers Meer, erobert Häfen, baut neue Schiffe und zerstört in fünf Minuten die Kanonentürme des Computergegners. Gegen den Computer oder per Code gegen einen Freund. Für Handy und Computer.">
+<meta name="claude:search" content="Seeschlacht-Spiel im Browser: ein Echtzeit-Strategiespiel mit Segelschiffen und Kanonen in isometrischer 90er-Jahre-Grafik. Man tippt Schiffe an, schickt sie übers Meer, erobert Häfen, baut neue Schiffe und zerstört in fünf Minuten die Kanonentürme des Computergegners. Eins gegen eins, zwei gegen zwei oder zu fünft jeder gegen jeden, gegen den Computer oder per Code mit Freunden. Für Handy und Computer.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700&family=Almendra:wght@700&display=swap">
-<link rel="stylesheet" href="css/spiel.css">
+<link rel="stylesheet" href="css/spiel.css?v=3">
 </head>
 <body>
 <canvas id="world"></canvas><canvas id="over"></canvas>
@@ -30,29 +30,31 @@
 <section id="start" class="veil">
   <div class="sheet">
     <h1>Kaperwind</h1>
-    <p>Fünf Minuten Seeschlacht. Zerstöre die drei Kanonentürme deines Gegners, bevor deine eigenen fallen.</p>
+    <div class="kinds" role="group" aria-label="Modus"><button data-k="duel">1 gegen 1</button><button data-k="team">2 gegen 2</button><button data-k="ffa">Jeder gegen jeden</button></div>
+    <p id="about"></p>
     <ul>
       <li><svg><use href="#i-anchor"/></svg><span><b>Segeln:</b> Schiff antippen, dann aufs Meer tippen. Mit einem Finger verschiebst du die Karte, mit zwei Fingern zoomst du.</span></li>
-      <li><svg><use href="#i-cannon"/></svg><span><b>Angreifen:</b> Rote Schiffe oder Türme antippen. Gefeuert wird zur Seite, der Breitseite-Knopf lässt alle Schiffe doppelt schießen.</span></li>
-      <li><svg><use href="#i-gold"/></svg><span><b>Häfen erobern:</b> Dort ankern, bis die Flagge blau ist. Das bringt Gold für neue Schiffe.</span></li>
+      <li><svg><use href="#i-cannon"/></svg><span><b>Angreifen:</b> Feindliche Schiffe oder Türme antippen. Gefeuert wird zur Seite, der Breitseite-Knopf lässt alle Schiffe doppelt schießen.</span></li>
+      <li><svg><use href="#i-gold"/></svg><span><b>Häfen erobern:</b> Dort ankern, bis die Flagge deine Farbe hat. Das bringt Gold für neue Schiffe.</span></li>
     </ul>
     <div id="diff" role="group" aria-label="Schwierigkeit"><button data-d="0">Leicht</button><button data-d="1">Mittel</button><button data-d="2">Schwer</button></div>
-    <button id="bStart" class="go">Segel setzen</button>
-    <button id="bFriend" class="go red">Gegen einen Freund</button>
+    <button id="bStart" class="go">Gegen Computer</button>
+    <button id="bFriend" class="go red">Mit Freunden</button>
   </div>
 </section>
 <section id="friend" class="veil" hidden><div class="sheet small">
-  <h2>Gegen einen Freund</h2>
+  <h2>Mit Freunden</h2>
   <div id="fPick">
-    <p>Einer eröffnet das Spiel und gibt dem anderen den Code.</p>
+    <label for="nick">Dein Name</label><input id="nick" class="field" maxlength="12" autocomplete="nickname" placeholder="Kapitän">
+    <div class="kinds" role="group" aria-label="Modus"><button data-k="duel">1 gegen 1</button><button data-k="team">2 gegen 2</button><button data-k="ffa">Jeder gegen jeden</button></div>
     <button id="bHost" class="go">Spiel eröffnen</button>
-    <form id="fJoin"><label for="code">Code vom Freund</label><div><input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD"><button class="go red">Beitreten</button></div></form>
+    <form id="fJoin"><label for="code">Oder mit Code beitreten</label><div><input id="code" class="field" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD"><button class="go red">Beitreten</button></div></form>
   </div>
-  <div id="fWait" hidden><p id="fText"></p><output id="fCode"></output><button id="bInvite" class="go" hidden>Einladung senden</button><p id="fHow"></p></div>
+  <div id="fWait" hidden><p id="fText"></p><output id="fCode"></output><button id="bInvite" class="go" hidden>Einladung senden</button><ol id="seats" hidden></ol><p id="fHow"></p><button id="bGo" class="go red" hidden>Runde starten</button></div>
   <p id="fErr" role="alert"></p>
   <button id="bBack" class="plain">Zurück</button>
 </div></section>
-<section id="lost" class="veil" hidden><div class="sheet small"><h2>Verbindung</h2><p>Warte auf deinen Freund. Das Spiel geht weiter, sobald er wieder da ist.</p><button id="bLost" class="plain">Spiel verlassen</button></div></section>
+<section id="lost" class="veil" hidden><div class="sheet small"><h2>Verbindung</h2><p>Warte auf den anderen Kapitän. Das Spiel geht weiter, sobald die Verbindung wieder steht.</p><button id="bLost" class="plain">Spiel verlassen</button></div></section>
 <section id="paused" class="veil" hidden><div class="sheet small"><h2 id="pauseT">Pause</h2><p id="pauseP" hidden>Gegen einen Freund läuft das Spiel weiter.</p><button id="bResume" class="go">Weiterspielen</button><button id="bQuit" class="plain">Runde aufgeben</button></div></section>
 <section id="end" class="veil" hidden><div class="sheet small"><h2 id="endT"></h2><p id="endP"></p><dl id="endS"></dl><button id="bAgain" class="go">Noch eine Runde</button><button id="bLeave" class="plain" hidden>Zum Hauptmenü</button></div></section>
 
@@ -65,10 +67,10 @@
   <symbol id="i-mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/><path d="m15.500 9.500 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
   <symbol id="i-target" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="6"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/></g></symbol>
 </svg>
-<script src="js/gfx.js"></script>
-<script src="js/world.js"></script>
-<script src="js/game.js"></script>
-<script src="js/net.js"></script>
-<script src="js/ui.js"></script>
+<script src="js/gfx.js?v=3"></script>
+<script src="js/world.js?v=3"></script>
+<script src="js/game.js?v=3"></script>
+<script src="js/net.js?v=3"></script>
+<script src="js/ui.js?v=3"></script>
 </body>
 </html>
