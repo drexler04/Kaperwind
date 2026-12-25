@@ -1,0 +1,11 @@
+# Kaperwind
+
+Seeschlacht im Browser: Segelschiffe, Kanonen, fünf Minuten pro Runde. Gegen den Computer oder per Code gegen einen Freund.
+
+Reines HTML, CSS und JavaScript ohne Build-Schritt. Zum Ausprobieren den Ordner mit einem beliebigen Webserver öffnen, z. B. `python3 -m http.server`.
+
+- `js/gfx.js`: 3D-Modelle, die zu isometrischen Sprites gerendert werden
+- `js/world.js`: Inseln, Boden, Wegfindung
+- `js/game.js`: Spielregeln und Computergegner
+- `js/net.js`: Mehrspieler (WebRTC über [PeerJS](https://peerjs.com), MIT-Lizenz)
+- `js/ui.js`: Darstellung, Touch-Steuerung, Ton

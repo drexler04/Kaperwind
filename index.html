@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Kaperwind</title>
+<meta name="claude:search" content="Seeschlacht-Spiel im Browser: ein Echtzeit-Strategiespiel mit Segelschiffen und Kanonen in isometrischer 90er-Jahre-Grafik. Man tippt Schiffe an, schickt sie übers Meer, erobert Häfen, baut neue Schiffe und zerstört in fünf Minuten die Kanonentürme des Computergegners. Gegen den Computer oder per Code gegen einen Freund. Für Handy und Computer.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700&family=Almendra:wght@700&display=swap">
+<link rel="stylesheet" href="css/spiel.css">
+</head>
+<body>
+<canvas id="world"></canvas><canvas id="over"></canvas>
+
+<header id="top">
+  <div class="wood gold"><svg><use href="#i-gold"/></svg><b id="gold">0</b><small id="inc">+0</small></div>
+  <div class="wood clock"><b id="ptA" class="me">0</b><b id="time">5:00</b><b id="ptB" class="foe">0</b></div>
+  <div class="tools"><button id="bPause" aria-label="Pause"><svg><use href="#i-pause"/></svg></button><button id="bSound" aria-label="Ton an oder aus"><svg><use id="uSound" href="#i-sound"/></svg></button></div>
+</header>
+<canvas id="map" width="240" height="120" aria-label="Seekarte"></canvas>
+<p id="hint" hidden></p>
+<div id="toast" role="status"></div>
+<button id="bHome" class="round" aria-label="Zur Flotte" hidden><svg><use href="#i-target"/></svg></button>
+
+<footer id="bar" class="wood">
+  <div id="fleet"><button id="bAll"><svg><use href="#i-anchor"/></svg><span>Alle</span></button><div id="cards"></div></div>
+  <div id="yard"></div>
+  <button id="bFire"><i id="cool"></i><svg><use href="#i-cannon"/></svg><span>Breitseite</span></button>
+</footer>
+
+<section id="start" class="veil">
+  <div class="sheet">
+    <h1>Kaperwind</h1>
+    <p>Fünf Minuten Seeschlacht. Zerstöre die drei Kanonentürme deines Gegners, bevor deine eigenen fallen.</p>
+    <ul>
+      <li><svg><use href="#i-anchor"/></svg><span><b>Segeln:</b> Schiff antippen, dann aufs Meer tippen. Mit einem Finger verschiebst du die Karte, mit zwei Fingern zoomst du.</span></li>
+      <li><svg><use href="#i-cannon"/></svg><span><b>Angreifen:</b> Rote Schiffe oder Türme antippen. Gefeuert wird zur Seite, der Breitseite-Knopf lässt alle Schiffe doppelt schießen.</span></li>
+      <li><svg><use href="#i-gold"/></svg><span><b>Häfen erobern:</b> Dort ankern, bis die Flagge blau ist. Das bringt Gold für neue Schiffe.</span></li>
+    </ul>
+    <div id="diff" role="group" aria-label="Schwierigkeit"><button data-d="0">Leicht</button><button data-d="1">Mittel</button><button data-d="2">Schwer</button></div>
+    <button id="bStart" class="go">Segel setzen</button>
+    <button id="bFriend" class="go red">Gegen einen Freund</button>
+  </div>
+</section>
+<section id="friend" class="veil" hidden><div class="sheet small">
+  <h2>Gegen einen Freund</h2>
+  <div id="fPick">
+    <p>Einer eröffnet das Spiel und gibt dem anderen den Code.</p>
+    <button id="bHost" class="go">Spiel eröffnen</button>
+    <form id="fJoin"><label for="code">Code vom Freund</label><div><input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD"><button class="go red">Beitreten</button></div></form>
+  </div>
+  <div id="fWait" hidden><p id="fText"></p><output id="fCode"></output><button id="bInvite" class="go" hidden>Einladung senden</button><p id="fHow"></p></div>
+  <p id="fErr" role="alert"></p>
+  <button id="bBack" class="plain">Zurück</button>
+</div></section>
+<section id="lost" class="veil" hidden><div class="sheet small"><h2>Verbindung</h2><p>Warte auf deinen Freund. Das Spiel geht weiter, sobald er wieder da ist.</p><button id="bLost" class="plain">Spiel verlassen</button></div></section>
+<section id="paused" class="veil" hidden><div class="sheet small"><h2 id="pauseT">Pause</h2><p id="pauseP" hidden>Gegen einen Freund läuft das Spiel weiter.</p><button id="bResume" class="go">Weiterspielen</button><button id="bQuit" class="plain">Runde aufgeben</button></div></section>
+<section id="end" class="veil" hidden><div class="sheet small"><h2 id="endT"></h2><p id="endP"></p><dl id="endS"></dl><button id="bAgain" class="go">Noch eine Runde</button><button id="bLeave" class="plain" hidden>Zum Hauptmenü</button></div></section>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-gold" viewBox="0 0 24 24"><ellipse cx="12" cy="17" rx="9" ry="4.5" fill="#a8741c"/><ellipse cx="12" cy="14.5" rx="9" ry="4.5" fill="#f2c14a"/><ellipse cx="12" cy="11.5" rx="9" ry="4.5" fill="#a8741c"/><ellipse cx="12" cy="9" rx="9" ry="4.5" fill="#ffd868"/><ellipse cx="12" cy="9" rx="5.6" ry="2.6" fill="none" stroke="#b9842a" stroke-width="1.2"/></symbol>
+  <symbol id="i-anchor" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="4.6" r="2.2"/><path d="M12 7v14M7.5 10.5h9M3.5 14c.6 4.300 4 7 8.500 7s7.900-2.700 8.500-7M3.500 14l-1 3M3.500 14l3 1.500M20.500 14l1 3M20.500 14l-3 1.500"/></g></symbol>
+  <symbol id="i-cannon" viewBox="0 0 24 24"><path d="M3 11.500 18.500 5l2.300 5.200L6.500 17z" fill="currentColor"/><path d="m18 4 2-.8 3 6.800-2 .9z" fill="currentColor"/><circle cx="8.500" cy="17.500" r="4.300" fill="currentColor" stroke="#4a1710" stroke-width="1.400"/><circle cx="8.500" cy="17.500" r="1.300" fill="#4a1710"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z" fill="currentColor"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/><path d="M15 9c1.500 1.700 1.500 4.300 0 6M17.800 6.500c3 3 3 8 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/><path d="m15.500 9.500 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="6"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/></g></symbol>
+</svg>
+<script src="js/gfx.js"></script>
+<script src="js/world.js"></script>
+<script src="js/game.js"></script>
+<script src="js/net.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
