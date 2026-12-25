@@ -2,11 +2,11 @@
 // Jeder Platz hat eine Seite 1 bis 5. Seite 1 ist immer, wer auf dieses Handy schaut.
 const ROUND = 600, RANGE = 5.4, TRANGE = 6;
 const TYPES = {
-  sloop: { name: 'Schaluppe', hp: 75, sp: 2.7, turn: 2.6, balls: 3, cost: 150, time: 4 },
-  brig: { name: 'Brigg', hp: 180, sp: 2.25, turn: 1.9, balls: 6, cost: 300, time: 6 },
-  frigate: { name: 'Fregatte', hp: 370, sp: 1.9, turn: 1.4, balls: 11, cost: 550, time: 9 },
+  sloop: { name: 'Schaluppe', hp: 75, sp: 1.9, turn: 2, balls: 3, cost: 150, time: 4 },
+  brig: { name: 'Brigg', hp: 180, sp: 1.6, turn: 1.45, balls: 6, cost: 300, time: 6 },
+  frigate: { name: 'Fregatte', hp: 370, sp: 1.35, turn: 1.1, balls: 11, cost: 550, time: 9 },
   // Handelsschiff: gehört niemandem (Seite 0), schießt nicht, wer es versenkt, bekommt die Ladung
-  trader: { name: 'Handelsschiff', hp: 220, sp: 1.3, turn: 1.2, balls: 0, cost: 0, time: 0 },
+  trader: { name: 'Handelsschiff', hp: 220, sp: .95, turn: .9, balls: 0, cost: 0, time: 0 },
 };
 // Ausbau der Häfen: Markt bringt Gold, Türme schützen, die Werft baut und repariert schneller
 const LOOT = 180;
@@ -80,7 +80,7 @@ const inRange = (s, r, ok) => { let b = null, bd = r; for (const e of enemiesOf(
 function shoot(s, e, n) {
   const T = TYPES[s.type], L = s.tower ? .1 : SHIPLOOK[s.type].L * .3, aim = G.bot[s.side] ? DIFF[G.diff].aim : 1; HOOK.shot?.(s, e, n);
   for (let i = 0; i < n; i++) {
-    const k = n > 1 ? (i / (n - 1) - .5) * 2 * L : 0, x = s.x + (s.tower ? 0 : Math.cos(s.a) * k), y = s.y + (s.tower ? 0 : Math.sin(s.a) * k), d = Math.hypot(e.x - x, e.y - y), fly = .25 + d / 9, spread = (.1 + d * .085) / aim;
+    const k = n > 1 ? (i / (n - 1) - .5) * 2 * L : 0, x = s.x + (s.tower ? 0 : Math.cos(s.a) * k), y = s.y + (s.tower ? 0 : Math.sin(s.a) * k), d = Math.hypot(e.x - x, e.y - y), fly = .35 + d / 7, spread = (.1 + d * .085) / aim;
     const tx = e.x + (e.v ? Math.cos(e.a) * e.v * fly : 0) + rnd(-1, 1) * spread, ty = e.y + (e.v ? Math.sin(e.a) * e.v * fly : 0) + rnd(-1, 1) * spread;
     G.balls.push({ x0: x, y0: y, x1: tx, y1: ty, z0: s.tower ? 1.2 : .25, t: -Math.random() * .3, fly, side: s.side, e, fired: false, dmg: 5 });
   }
@@ -88,11 +88,11 @@ function shoot(s, e, n) {
 }
 function broadside(side, ships) {
   if (G.cool[side] > 0) return 'cool'; let n = 0;
-  for (const s of ships) { const e = s.target && dist(s, s.target) < RANGE * 1.15 ? s.target : inRange(s, RANGE * 1.15); if (e) { shoot(s, e, TYPES[s.type].balls * 2); s.re = 2.2; n++; } }
+  for (const s of ships) { const e = s.target && dist(s, s.target) < RANGE * 1.15 ? s.target : inRange(s, RANGE * 1.15); if (e) { shoot(s, e, TYPES[s.type].balls * 2); s.re = 2.9; n++; } }
   if (!n) return 'none'; G.cool[side] = 14; return 'ok';
 }
 function damage(e, dmg, by) {
-  if (e.hp <= 0) return; if (e.tower) dmg *= 1 + 3 * decay(); e.hp -= dmg; e.hit = .25; e.calm = 0;
+  if (e.hp <= 0) return; if (e.tower) dmg *= 1 + 4 * decay(); e.hp -= dmg; e.hit = .25; e.calm = 0;
   if (e.hp > 0) { if (!e.tower && e.side && !e.target && !e.path.length) { const f = inRange(e, RANGE * 1.3); if (f) e.target = f; } return; }
   e.hp = 0; e.grow = 0;
   if (!e.tower && !e.side) { // Handelsschiff gekapert
@@ -150,14 +150,14 @@ function tick(dt) {
     if (s.hp <= 0) { s.sink += dt; continue; } const T = TYPES[s.type];
     if (!s.side) { sail(s); if (s.hp <= 0) continue; }
     moveShip(s, dt); s.calm += dt; s.hit = Math.max(0, s.hit - dt); s.re -= dt;
-    if (s.side && s.re <= 0) { let e = s.target && dist(s, s.target) < RANGE ? s.target : inRange(s, RANGE); if (e && Math.abs(Math.sin(Math.atan2(e.y - s.y, e.x - s.x) - s.a)) > .62) { shoot(s, e, T.balls); s.re = 2.6 + Math.random() * .4; } }
+    if (s.side && s.re <= 0) { let e = s.target && dist(s, s.target) < RANGE ? s.target : inRange(s, RANGE); if (e && Math.abs(Math.sin(Math.atan2(e.y - s.y, e.x - s.x) - s.a)) > .62) { shoot(s, e, T.balls); s.re = 3.5 + Math.random() * .5; } }
     shipFx(s, dt);
     if (s.side && s.calm > 3) for (const p of G.ports) if (p.own && !foes(p.own, s.side) && !(p.side && G.out[p.side]) && dist(s, { x: p.dx, y: p.dy }) < 4) s.hp = Math.min(s.max, s.hp + dt * (p.side ? 11 : 6) * (p.w ? 2 : 1));
     if (s.side) for (const c of G.crates) if (dist(s, c) < .9) { c.t = 0; G.gold[s.side] += c.g; tell(s.side, 'Treibgut geborgen: +' + c.g + ' Gold', 'coin'); }
   }
   for (let i = 0; i < G.ships.length; i++) for (let j = i + 1; j < G.ships.length; j++) { const a = G.ships[i], b = G.ships[j], d = dist(a, b); if (d < 1.15 && a.hp > 0 && b.hp > 0) { const k = (1.15 - d) * dt * 1.8, u = d ? (a.x - b.x) / d : 1, v = d ? (a.y - b.y) / d : 0; if (sailable(a.x + u * k, a.y + v * k)) { a.x += u * k; a.y += v * k; } if (sailable(b.x - u * k, b.y - v * k)) { b.x -= u * k; b.y -= v * k; } } }
   G.ships = G.ships.filter(s => s.sink < 3);
-  for (const t of turn(G.towers)) { t.hit = Math.max(0, t.hit - dt); if (t.hp <= 0) { if (t.hp === 0 && Math.random() < dt * 1.5) smoke(t.x, t.y, .3, 'smoke', 1.8); continue; } if (t.grow > 0) { const g = Math.min(t.grow, dt * 36); t.grow -= g; t.hp += g; if (t.grow > 0) continue; } t.re -= dt; if (t.re <= 0) { const e = inRange(t, TRANGE, q => q.side); if (e && !e.tower) { shoot(t, e, 4); t.re = 2.8; } else t.re = .4; } }
+  for (const t of turn(G.towers)) { t.hit = Math.max(0, t.hit - dt); if (t.hp <= 0) { if (t.hp === 0 && Math.random() < dt * 1.5) smoke(t.x, t.y, .3, 'smoke', 1.8); continue; } if (t.grow > 0) { const g = Math.min(t.grow, dt * 36); t.grow -= g; t.hp += g; if (t.grow > 0) continue; } t.re -= dt; if (t.re <= 0) { const e = inRange(t, TRANGE, q => q.side); if (e && !e.tower) { shoot(t, e, 4); t.re = 3.6; } else t.re = .4; } }
   for (const p of G.ports) {
     if (p.side) continue; const near = sides().filter(k => fleet(k).some(s => dist(s, { x: p.dx, y: p.dy }) < 3.6)), one = near.length && near.every(k => !foes(k, near[0])), w = !one ? 0 : p.own && !foes(p.own, near[0]) ? p.own : near.includes(p.by) ? p.by : near[0];
     if (w && w !== p.own && guarded(p)) p.cap = 0; // erst müssen die Türme fallen

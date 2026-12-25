@@ -81,7 +81,10 @@ function segDist(x, y, [a, b, c, d]) { const u = c - a, v = d - b, t = Math.max(
 const CH = 128, _chunks = new Map();
 const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const DEEP = [22, 66, 112], SEA = [32, 92, 138], SHAL = [70, 160, 172], LAG = [140, 206, 190], SAND = [226, 200, 142], WET = [186, 160, 110], GRASS = [122, 152, 62], GRASS2 = [92, 128, 50], DIRT = [180, 146, 96];
-const chunk = (cx, cy) => _chunks.get(cx * 1000 + cy);
+// Nur die zuletzt gebrauchten Kacheln bleiben im Speicher, sonst wird dem Browser am Handy der Platz knapp
+let KEEP = 220; // ui.js hebt das für große Bildschirme an
+function chunk(cx, cy) { const k = cx * 1000 + cy, c = _chunks.get(k); if (c) { _chunks.delete(k); _chunks.set(k, c); } return c; }
+function dropChunks(n) { for (const [k, c] of _chunks) { if (_chunks.size <= n) break; c.width = c.height = 0; _chunks.delete(k); } }
 function makeChunk(cx, cy) {
   const mx = (cx + .5) * CH, my = (cy + .5) * CH, wx = (mx / 32 + my / 16) / 2, wy = (my / 16 - mx / 32) / 2;
   const roads = ROADS.filter(s => segDist(wx, wy, s) < 5), fields = FIELDS.filter(F => Math.hypot(F[0] - wx, F[1] - wy) < 6);
@@ -103,7 +106,7 @@ function makeChunk(cx, cy) {
     }
     const b = BAYER[(py & 3) * 4 + (px & 3)] * 7, o = (j * CH + i) * 4; d[o] = col[0] + b; d[o + 1] = col[1] + b; d[o + 2] = col[2] + b; d[o + 3] = 255;
   }
-  g.putImageData(im, 0, 0); _chunks.set(cx * 1000 + cy, c); return c;
+  g.putImageData(im, 0, 0); _chunks.set(cx * 1000 + cy, c); dropChunks(KEEP); return c;
 }
 let SURF = [];
 function makeSurf() { SURF = []; for (let j = 0; j < N * 2; j++) for (let i = 0; i < N * 2; i++) { const x = i / 2 + hash(i, j) * .5, y = j / 2 + hash(j, i) * .5, c = coast(x, y); if (c < -.1 && c > -.55) SURF.push({ sx: isoX(x, y), sy: isoY(x, y), p: hash(i + 5, j) * 6.28 }); } }
@@ -132,5 +135,5 @@ function searchPath(a, b) {
 function loadMap(kind) {
   if (MAP === kind) return; MAP = kind; const M = MAPS[kind]; N = M.n; let p = 0;
   ISLES = M.isles.map(i => i.id ? { ...i, name: i.side ? HOMES[i.side - 1] : HAVENS[p++] } : i);
-  makeField(); settle(); makeSurf(); makePass(); _chunks.clear(); HOOK.map?.();
+  makeField(); settle(); makeSurf(); makePass(); dropChunks(0); HOOK.map?.();
 }

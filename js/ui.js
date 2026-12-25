@@ -8,7 +8,7 @@ const col = s => COL[s && G.look[s]], lcol = s => LIGHT_COL[s && G.look[s]], foe
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 function resize() { VW = innerWidth; VH = innerHeight; DPR = Math.min(2, devicePixelRatio || 1); over.width = VW * DPR; over.height = VH * DPR; setZoom(zoom); }
-function setZoom(z) { zoom = Math.max(.5, Math.min(2.4, z)); const w = Math.ceil(VW / zoom), h = Math.ceil(VH / zoom); if (world.width !== w || world.height !== h) { world.width = w; world.height = h; wx.imageSmoothingEnabled = false; } }
+function setZoom(z) { zoom = Math.max(.5, Math.min(2.4, z)); const w = Math.ceil(VW / zoom), h = Math.ceil(VH / zoom); if (world.width !== w || world.height !== h) { world.width = w; world.height = h; wx.imageSmoothingEnabled = false; } KEEP = Math.max(220, Math.ceil(1.4 * (w / CH + 4) * (h / CH + 4))); }
 const uiShift = () => mode === 'play' ? 45 / zoom : 0; // Kampfgeschehen etwas über die Leiste rücken
 const toScreen = (x, y, z = 0) => [(isoX(x, y) - cam.x) * zoom + VW / 2, (isoY(x, y) - z * ZS - cam.y - uiShift()) * zoom + VH / 2];
 const toIso = (sx, sy) => [(sx - VW / 2) / zoom + cam.x, (sy - VH / 2) / zoom + cam.y + uiShift()];
@@ -194,13 +194,15 @@ function background(on) { // Gastgeber in einer anderen App: ein Worker taktet w
 }
 document.addEventListener('visibilitychange', () => { background(document.hidden && Net.on && G.net === 'host'); awake(); if (document.hidden) {  if (mode === 'play' && !G.over && !G.net) show('pause'); ac?.suspend?.(); } else ac?.resume?.(); });
 function demo() { newGame(1, null, null, { kind }); sel.clear(); const h = base(1); cam.x = isoX(h.x + 8, h.y - 3); cam.y = isoY(h.x + 8, h.y - 3) + 40; cam.free = false; setZoom(1); } // ruhige Kulisse hinter dem Startbild
-let todo = []; // Boden im Hintergrund vormalen, vom Heimathafen nach außen
 HOOK.map = () => {
-  todo = []; for (let b = -2; b <= N * 32 / CH + 1; b++) for (let a = -N * 32 / CH - 1; a <= N * 32 / CH; a++) { const p = isoToWorld((a + .5) * CH, (b + .5) * CH); if (p.x > -5 && p.y > -5 && p.x < N + 5 && p.y < N + 5) todo.push([a, b]); }
-  const h = ISLES.find(i => i.side === 1), q = isoX(h.x, h.y) / CH, r = isoY(h.x, h.y) / CH; todo.sort((a, b) => Math.hypot(b[0] - q, b[1] - r) - Math.hypot(a[0] - q, a[1] - r));
   GULLS = Array.from({ length: 7 }, (_, i) => ({ c: ISLES.filter(i => i.id)[i % ISLES.filter(i => i.id).length], r: 3 + hash(i, 3) * 6, p: hash(i, 9) * 6, s: .22 + hash(i, 4) * .15 })); makeMapBase();
 };
 let prev = 0, uiT = 0;
+// Boden einen Kachelrand um das Bild herum vormalen, damit beim Verschieben nichts aufblitzt
+function prepaint() {
+  const w = world.width, h = world.height, L = cam.x - w / 2, T = cam.y + uiShift() - h / 2, t0 = performance.now();
+  for (let b = Math.floor(T / CH) - 1; b <= (T + h) / CH + 1; b++) for (let a = Math.floor(L / CH) - 1; a <= (L + w) / CH + 1; a++) { if (performance.now() - t0 > 4) return; if (!chunk(a, b)) makeChunk(a, b); }
+}
 // Auch auf langsamen Handys läuft das Spiel in echter Zeit: lange Bilder werden in kleine Schritte geteilt
 function advance(dt, live) { const n = Math.ceil(dt / .05), h = dt / n; for (let i = 0; i < n; i++) if (Net.on && live && G.net) Net.step(h); else if (mode === 'play' || (mode === 'end' && G.fx.length)) tick(h); }
 function frame(ms) {
@@ -209,7 +211,7 @@ function frame(ms) {
   if (mode === 'play' && !cam.free) { const f = focus(); if (f) { const k = 1 - Math.exp(-dt * 5); cam.x += (isoX(f.x, f.y) - cam.x) * k; cam.y += (isoY(f.x, f.y) - cam.y) * k; clampCam(); } }
   drawWorld(); drawOver();
   if ((uiT -= dt) <= 0 && mode !== 'title' && mode !== 'friend') { uiT = .12; drawMap(); if (mode === 'play' || mode === 'menu') drawBar(); if (now > toastT) $('toast').className = ''; }
-  const t0 = performance.now(); while (todo.length && performance.now() - t0 < 5) { const [a, b] = todo.pop(); if (!chunk(a, b)) makeChunk(a, b); }
+  prepaint();
 }
 addEventListener('resize', resize); resize(); demo(); setKind(kind); show('title'); Net.wire();
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({ g: mode === 'play' || mode === 'pause' ? saveGame() : null }));
