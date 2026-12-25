@@ -1,6 +1,6 @@
 // Spielregeln: Schiffe, Kanonen, Häfen, Computergegner.
 // Jeder Platz hat eine Seite 1 bis 5. Seite 1 ist immer, wer auf dieses Handy schaut.
-const ROUND = 300, RANGE = 5.4, TRANGE = 6;
+const ROUND = 600, RANGE = 5.4, TRANGE = 6;
 const TYPES = {
   sloop: { name: 'Schaluppe', hp: 85, sp: 2.7, turn: 2.6, balls: 3, cost: 150, time: 4 },
   brig: { name: 'Brigg', hp: 165, sp: 2.25, turn: 1.9, balls: 5, cost: 300, time: 6 },
