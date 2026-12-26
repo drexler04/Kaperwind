@@ -87,13 +87,15 @@ function shoot(s, e, n) {
   }
   s.calm = 0;
 }
+// Breitseite: sofortige Salve, doppelt nur gegen Schiffe, sonst fiele ein Turm auf einen Schlag
 function broadside(side, ships) {
   if (G.cool[side] > 0) return 'cool'; let n = 0;
-  for (const s of ships) { const e = s.target && dist(s, s.target) < RANGE * 1.15 ? s.target : inRange(s, RANGE * 1.15); if (e) { shoot(s, e, TYPES[s.type].balls * 2); s.re = 2.9; n++; } }
+  for (const s of ships) { const e = s.target && dist(s, s.target) < RANGE * 1.15 ? s.target : inRange(s, RANGE * 1.15); if (e) { shoot(s, e, TYPES[s.type].balls * (e.tower ? 1 : 2)); s.re = 2.9; n++; } }
   if (!n) return 'none'; G.cool[side] = 14; return 'ok';
 }
+// Kugeln reißen Mauern etwas schneller ein als Schiffsrümpfe
 function damage(e, dmg, by) {
-  if (e.hp <= 0) return; if (e.tower) dmg *= 1 + 4 * decay(); e.hp -= dmg; e.hit = .25; e.calm = 0;
+  if (e.hp <= 0) return; if (e.tower) dmg *= 1.3 * (1 + 4 * decay()); e.hp -= dmg; e.hit = .25; e.calm = 0;
   if (e.hp > 0) { if (!e.tower && e.side && !e.target && !e.path.length) { const f = inRange(e, RANGE * 1.3); if (f) e.target = f; } return; }
   e.hp = 0; e.grow = 0;
   if (!e.tower && !e.side) { // Handelsschiff gekapert
