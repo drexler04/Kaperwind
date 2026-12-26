@@ -1,6 +1,7 @@
 // Spielregeln: Schiffe, Kanonen, Häfen, Computergegner.
 // Jeder Platz hat eine Seite 1 bis 5. Seite 1 ist immer, wer auf dieses Handy schaut.
 const ROUND = 600, RANGE = 5.4, TRANGE = 6;
+let ARC = .3; // Kanonen stehen seitlich: nur fast genau voraus und achtern bleibt ein toter Winkel
 const TYPES = {
   sloop: { name: 'Schaluppe', hp: 75, sp: 1.9, turn: 2, balls: 3, cost: 150, time: 4 },
   brig: { name: 'Brigg', hp: 180, sp: 1.6, turn: 1.45, balls: 6, cost: 300, time: 6 },
@@ -150,7 +151,7 @@ function tick(dt) {
     if (s.hp <= 0) { s.sink += dt; continue; } const T = TYPES[s.type];
     if (!s.side) { sail(s); if (s.hp <= 0) continue; }
     moveShip(s, dt); s.calm += dt; s.hit = Math.max(0, s.hit - dt); s.re -= dt;
-    if (s.side && s.re <= 0) { let e = s.target && dist(s, s.target) < RANGE ? s.target : inRange(s, RANGE); if (e && Math.abs(Math.sin(Math.atan2(e.y - s.y, e.x - s.x) - s.a)) > .62) { shoot(s, e, T.balls); s.re = 3.5 + Math.random() * .5; } }
+    if (s.side && s.re <= 0) { const beam = e => Math.abs(Math.sin(Math.atan2(e.y - s.y, e.x - s.x) - s.a)) > ARC; let e = s.target && dist(s, s.target) < RANGE && beam(s.target) ? s.target : inRange(s, RANGE, beam); if (e) { shoot(s, e, T.balls); s.re = 3.5 + Math.random() * .5; } }
     shipFx(s, dt);
     if (s.side && s.calm > 3) for (const p of G.ports) if (p.own && !foes(p.own, s.side) && !(p.side && G.out[p.side]) && dist(s, { x: p.dx, y: p.dy }) < 4) s.hp = Math.min(s.max, s.hp + dt * (p.side ? 11 : 6) * (p.w ? 2 : 1));
     if (s.side) for (const c of G.crates) if (dist(s, c) < .9) { c.t = 0; G.gold[s.side] += c.g; tell(s.side, 'Treibgut geborgen: +' + c.g + ' Gold', 'coin'); }
