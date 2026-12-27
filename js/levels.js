@@ -4,6 +4,9 @@
 // aim 'hold': das Team hält ports freie Häfen gleichzeitig, bis secs Sekunden voll sind.
 // aim 'loot': das Team kapert need Handelsschiffe, bevor der Gegner so viele hat. trade: Abstand in Sekunden und Routen [von, nach].
 // aim 'twins': die Festungen (Seite 2 und 4) müssen binnen secs[Schwierigkeit] Sekunden nacheinander fallen, sonst steht die erste wieder.
+// aim 'convoy': need von den Handelsschiffen in convoy.at (Abfahrt in Sekunden) erreichen das Ende der Route.
+// aim 'waves': die Hafenstadt town übersteht alle Angriffswellen. from: zwei Orte, size: Schiffe je Welle, gap: Pause danach,
+// max: spätestens dann kommt die nächste Welle, auch wenn noch Feinde da sind. own an einer Insel: gehört von Anfang an dieser Seite.
 // fort: Stärke der Festungstürme je Schwierigkeit. won: Text nach dem Sieg. raids: ab first Sekunden alle every[Schwierigkeit] Sekunden ein Überfall von einem der Orte from; die Größen in size
 // wiederholen sich ab dem letzten Eintrag. guards: Wachschiffe von Anfang an, [Typ, x, y, ab welcher Schwierigkeit].
 const LEVELS = [
@@ -29,5 +32,18 @@ const LEVELS = [
       { id: 'b2', side: 2, x: 41, y: 60, r: 7, ang: 40, tow: [180, 235, 290], name: 'Westfeste' }, { id: 'b4', side: 4, x: 60, y: 41, r: 7, ang: 50, tow: [270, 215, 160], name: 'Ostfeste' },
       { id: 'p0', side: 0, x: 20, y: 57, r: 6, ang: -30, name: 'Port Albrecht' }, { id: 'p1', side: 0, x: 58, y: 19, r: 6, ang: 120, name: 'Santa Aurelia' },
       { x: 35, y: 36, r: 3.6 }, { x: 14, y: 14, r: 4 }, { x: 64, y: 64, r: 3 }, { x: 47, y: 30, r: 1.8 }, { x: 29, y: 47, r: 1.8 }] } },
+  { id: 'k4', name: 'Das Geleit', story: 'Drei unserer Handelsschiffe müssen durch das Gebiet der Schwarzen Flotte. Sie lauert auf beiden Seiten.', goal: 'Bringt mindestens zwei von drei Handelsschiffen ans andere Ende der Karte.', tip: 'Einer schützt den Konvoi, der andere räumt den Weg frei.', won: 'Der Konvoi ist in Sicherheit.',
+    time: 540, ships: ['sloop', 'brig'], works: ['market', 'tower', 'yard'], aim: { kind: 'convoy', need: 2 }, convoy: { at: [60, 165, 270], from: [27, 27], to: [71, 71] },
+    guards: [['sloop', 42, 66], ['sloop', 66, 42], ['sloop', 58, 58, 1], ['brig', 60, 57, 2]], raids: { first: 75, every: [42, 32, 26], from: [[34, 70], [70, 34], [56, 71], [71, 56]], size: [[1, 2], [2, 3, 3, 4], [4, 4, 5, 6]], types: ['sloop', 'brig', 'sloop'] },
+    map: { n: 76, seats: 4, mode: 'team', isles: [
+      { id: 'b1', side: 1, x: 13, y: 33, r: 8, ang: 25, tow: [63, -15, 105] }, { id: 'b3', side: 3, x: 33, y: 13, r: 8, ang: 65, tow: [27, 105, -15] },
+      { id: 'p0', side: 0, x: 31, y: 52, r: 6.2, ang: -35, name: 'Port Albrecht' }, { id: 'p1', side: 0, x: 53, y: 31, r: 6.4, ang: 125, name: 'San Telmo' },
+      { x: 45, y: 39, r: 2.4 }, { x: 13, y: 13, r: 4 }, { x: 50, y: 58, r: 3.2 }, { x: 60, y: 49, r: 2.8 }, { x: 14, y: 62, r: 2.6 }, { x: 63, y: 15, r: 2.6 }] } },
+  { id: 'k5', name: 'Sturmnacht', story: 'Die Schwarze Flotte schlägt zurück. Heute Nacht greift sie Königsbucht an, und zwar von zwei Seiten.', goal: 'Haltet die Hafenstadt Königsbucht gegen fünf Angriffswellen.', tip: 'Jeder deckt eine Seite.', won: 'Königsbucht hat die Nacht überstanden.',
+    time: 600, ships: ['sloop', 'brig', 'frigate'], works: ['market', 'tower', 'yard'], aim: { kind: 'waves' }, town: 'p0', waves: { first: 45, gap: 22, max: 85, from: [[63, 33], [33, 63]], size: [[2, 3, 4, 5, 6], [2, 4, 6, 8, 10], [4, 7, 9, 12, 15]] },
+    map: { n: 68, seats: 4, mode: 'team', isles: [
+      { id: 'b1', side: 1, x: 12, y: 37, r: 8, ang: 20, tow: [58, -20, 100] }, { id: 'b3', side: 3, x: 38, y: 12, r: 8, ang: 70, tow: [32, 110, -10] },
+      { id: 'p0', side: 0, own: 1, x: 37, y: 37, r: 7, ang: 45, name: 'Königsbucht' }, { id: 'p1', side: 0, x: 15, y: 14, r: 5.6, ang: 45, name: 'Elsterhafen' },
+      { x: 58, y: 58, r: 4 }, { x: 13, y: 60, r: 2.8 }, { x: 60, y: 13, r: 2.8 }, { x: 52, y: 47, r: 1.8 }, { x: 45, y: 53, r: 1.8 }] } },
 ];
 for (const l of LEVELS) MAPS[l.id] = { ...l.map, level: l };
