@@ -1,6 +1,6 @@
 // Inselwelt: Küstenabstand als Höhenfeld, Bodenmalerei in Kacheln, Städte, Wegfindung.
 const DEG = Math.PI / 180;
-let N = 64, MAP = ''; // Kartengröße in Kacheln, geladene Karte
+let N = 64, MAP = '', MIRROR = true; // Kartengröße in Kacheln, geladene Karte
 const vnoise = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, s = u * u * (3 - 2 * u), t = v * v * (3 - 2 * v); return (hash(i, j) * (1 - s) + hash(i + 1, j) * s) * (1 - t) + (hash(i, j + 1) * (1 - s) + hash(i + 1, j + 1) * s) * t; };
 // side: 1 bis 5 = Heimathafen dieses Platzes, 0 = freier Hafen. tow = Winkel der Kanonentürme.
 // Jede Karte ist gespiegelt oder gedreht aufgebaut, damit alle Plätze gleich weite Wege haben.
@@ -26,7 +26,7 @@ let ISLES = [];
 // > 0 Land, < 0 Wasser, ungefähr in Kacheln Abstand zur Küste
 // Duell und 2 gegen 2 sind exakt gespiegelt, die Fünferkarte (rot) ist exakt gedreht: So ist kein Platz im Vorteil
 function coastRaw(x, y) {
-  let b = -20; if (MAP !== 'ffa' && x > y) [x, y] = [y, x];
+  let b = -20; if (MIRROR && x > y) [x, y] = [y, x];
   for (const i of ISLES) {
     const d = Math.hypot(x - i.x, y - i.y); if (d >= i.r + 14) continue; let u = x, v = y, o = i.x;
     if (MAP === 'ffa') { const c = Math.cos(-(i.rot || 0) * DEG), s = Math.sin(-(i.rot || 0) * DEG); u = 100 + (x - i.x) * c - (y - i.y) * s; v = 100 + (x - i.x) * s + (y - i.y) * c; o = i.r * 7; }
@@ -117,7 +117,7 @@ function makePass() { PASS = new Uint8Array(N * N); NEAR = new Uint8Array(N * N)
 function nearestSea(x, y) { const i = Math.max(0, Math.min(N - 1, x | 0)), j = Math.max(0, Math.min(N - 1, y | 0)); if (PASS[j * N + i]) return { x, y }; let b = null, bd = 1e9; for (let v = 0; v < N; v++) for (let u = 0; u < N; u++) if (PASS[v * N + u]) { const d = (u + .5 - x) ** 2 + (v + .5 - y) ** 2; if (d < bd) { bd = d; b = { x: u + .5, y: v + .5 }; } } return b; }
 function clear(a, b) { const d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.ceil(d * 3); for (let i = 1; i <= n; i++) if (!sailable(a.x + (b.x - a.x) * i / n, a.y + (b.y - a.y) * i / n)) return false; return true; }
 // Auf gespiegelten Karten wird immer in derselben Hälfte gesucht, damit beide Teams gleiche Wege bekommen
-function findPath(a, b) { const m = p => ({ x: p.y, y: p.x }); return MAP !== 'ffa' && a.x > a.y ? searchPath(m(a), m(b)).map(m) : searchPath(a, b); }
+function findPath(a, b) { const m = p => ({ x: p.y, y: p.x }); return MIRROR && a.x > a.y ? searchPath(m(a), m(b)).map(m) : searchPath(a, b); }
 function searchPath(a, b) {
   b = nearestSea(b.x, b.y); if (clear(a, b)) return [b]; const s0 = nearestSea(a.x, a.y), S = (s0.y | 0) * N + (s0.x | 0), T = (b.y | 0) * N + (b.x | 0);
   const g = new Float32Array(N * N).fill(1e9), from = new Int32Array(N * N).fill(-1), done = new Uint8Array(N * N), heap = [[0, S]]; g[S] = 0;
@@ -133,7 +133,7 @@ function searchPath(a, b) {
 
 /* Karte wechseln */
 function loadMap(kind) {
-  if (MAP === kind) return; MAP = kind; const M = MAPS[kind]; N = M.n; let p = 0;
-  ISLES = M.isles.map(i => i.id ? { ...i, name: i.side ? HOMES[i.side - 1] : HAVENS[p++] } : i);
+  if (MAP === kind) return; MAP = kind; const M = MAPS[kind]; N = M.n; MIRROR = kind !== 'ffa' && !M.level; let p = 0;
+  ISLES = M.isles.map(i => i.id ? { ...i, name: i.name || (i.side ? HOMES[i.side - 1] : HAVENS[p++]) } : i);
   makeField(); settle(); makeSurf(); makePass(); dropChunks(0); HOOK.map?.();
 }

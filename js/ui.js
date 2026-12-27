@@ -5,6 +5,7 @@ let VW = 0, VH = 0, DPR = 1, zoom = 1, mode = 'title', diff = store.get('diff', 
 const cam = { x: 0, y: 0, free: false }, sel = new Set();
 const COL = ['#e9dcb8', '#2a66b8', '#b3301f', '#2c8a3c', '#d08f10', '#7a35a8'], LIGHT_COL = ['#fff3cf', '#6aa8f5', '#ff6a4f', '#6fd07c', '#ffd048', '#c78af0'], LIV = ['trade', 'own', 'pirate', 'green', 'gold', 'violet'], COLNAME = ['', 'Blau', 'Rot', 'Grün', 'Gold', 'Violett'];
 const col = s => COL[s && G.look[s]], lcol = s => LIGHT_COL[s && G.look[s]], foe = s => foes(s, 1);
+const menu = () => ['title', 'friend', 'camp'].includes(mode); // Startbild und Menüs: keine Spielanzeige
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 function resize() { VW = innerWidth; VH = innerHeight; DPR = Math.min(2, devicePixelRatio || 1); over.width = VW * DPR; over.height = VH * DPR; setZoom(zoom); }
@@ -31,7 +32,7 @@ function drawWorld() {
   wx.fillStyle = '#f4fbf6'; if (fine) for (const s of SURF) { const x = s.sx - L, y = s.sy - T; if (x < 0 || y < 0 || x > w || y > h) continue; const k = Math.sin(now * 1.3 + s.p); if (k > 0) { wx.globalAlpha = k * .55; wx.fillRect(x - 5 * k, y, 10 * k, 1); wx.fillRect(x - 2, y + 1, 5, 1); } }
   for (const k of G.wake) { const x = isoX(k.x, k.y) - L, y = isoY(k.x, k.y) - T, f = 1 - k.t / 1.9, o = 3 + k.t * 6, nx = -Math.sin(k.a), ny = Math.cos(k.a), ux = isoX(nx, ny) / 45 * o, uy = isoY(nx, ny) / 45 * o; wx.globalAlpha = f * .6; for (const s of [-1, 1]) wx.fillRect(Math.round(x + ux * s) - 1, Math.round(y + uy * s), 3, 1); wx.globalAlpha = f * .28; wx.fillRect(Math.round(x) - 2, Math.round(y), 5, 2); }
   wx.globalAlpha = 1;
-  if (mode !== 'title' && mode !== 'friend') for (const s of G.ships) if (sel.has(s.id) && s.hp > 0) { ring(s, L, T, '#ffe27a', 1); if (s.path.length && !s.target) { const p = s.path[s.path.length - 1]; const x = isoX(p.x, p.y) - L, y = isoY(p.x, p.y) - T; wx.strokeStyle = '#ffe27a'; wx.lineWidth = 1; wx.beginPath(); wx.ellipse(x, y, 6, 3, 0, 0, 7); wx.stroke(); } }
+  if (!menu()) for (const s of G.ships) if (sel.has(s.id) && s.hp > 0) { ring(s, L, T, '#ffe27a', 1); if (s.path.length && !s.target) { const p = s.path[s.path.length - 1]; const x = isoX(p.x, p.y) - L, y = isoY(p.x, p.y) - T; wx.strokeStyle = '#ffe27a'; wx.lineWidth = 1; wx.beginPath(); wx.ellipse(x, y, 6, 3, 0, 0, 7); wx.stroke(); } }
   const tg = new Set(G.ships.filter(s => s.side === 1 && sel.has(s.id) && s.target).map(s => s.target)); for (const e of tg) ring(e, L, T, '#ff5a3c', e.tower ? 1.3 : 1.05);
   // Objekte und Schiffe nach Tiefe
   const dyn = []; for (const s of G.ships) dyn.push({ d: isoY(s.x, s.y), s }); for (const c of G.crates) dyn.push({ d: isoY(c.x, c.y), c }); if (G.hoard) dyn.push({ d: isoY(G.hoard.x, G.hoard.y), h: G.hoard }); dyn.sort((a, b) => a.d - b.d);
@@ -59,7 +60,7 @@ function drawDyn({ s, c, h }, L, T) {
 
 /* ---------- Beschriftung in voller Auflösung ---------- */
 function drawOver() {
-  const g = ox2; g.setTransform(DPR, 0, 0, DPR, 0, 0); g.clearRect(0, 0, VW, VH); if (mode === 'title' || mode === 'friend') return;
+  const g = ox2; g.setTransform(DPR, 0, 0, DPR, 0, 0); g.clearRect(0, 0, VW, VH); if (menu()) return;
   g.textAlign = 'center'; g.textBaseline = 'middle';
   const bar = (x, y, w, q, side) => { g.fillStyle = '#1c0f07'; g.fillRect(x - w / 2 - 1, y - 1, w + 2, 6); g.fillStyle = !side ? '#ffd868' : side === 1 ? (q > .4 ? '#7fd05c' : '#f0b23c') : foe(side) ? '#e2492f' : '#62c6d6'; g.fillRect(x - w / 2, y, w * q, 4); };
   for (const p of G.ports) {
@@ -121,16 +122,21 @@ function focus() { const m = chosen(), l = m.length ? m : fleet(1); if (!l.lengt
 
 /* ---------- Leisten ---------- */
 let cardKey = '';
+// Levelziel unter der Kopfleiste, auf beiden Handys gleich
+function drawAim() {
+  const l = G.lv; $('aim').hidden = !l; $('ptA').hidden = $('ptB').hidden = !!l; document.body.classList.toggle('lv', !!l); if (!l) return;
+  const A = l.aim, a = G.aim; $('aimT').textContent = a.held < A.ports ? 'Häfen erobern: ' + a.held + ' von ' + A.ports : 'Haltet beide Häfen: noch ' + Math.max(0, Math.ceil(A.secs - a.t)) + ' s'; $('aimP').style.width = Math.min(100, a.t / A.secs * 100) + '%';
+}
 function shipIcon(c, type) { const p = shipSprite(type, LIV[G ? G.look[1] : 1], .15), g = c.getContext('2d'), k = type === 'frigate' ? 1.15 : type === 'brig' ? 1 : .8; c.width = 108; c.height = 96; g.imageSmoothingEnabled = false; g.drawImage(p.c, 78 - 54 * k, 66 - 48 * k, 108 * k, 96 * k, 0, 0, 108, 96); }
 function drawBar() {
   const f = fleet(1), key = f.map(s => s.id).join();
   if (key !== cardKey) { cardKey = key; $('cards').replaceChildren(...f.map(s => { const b = document.createElement('button'), c = document.createElement('canvas'); b.id = 's' + s.id; b.setAttribute('aria-label', TYPES[s.type].name); shipIcon(c, s.type); b.append(c, document.createElement('i')); b.onclick = () => { if (sel.size === 1 && sel.has(s.id)) cam.free = false; pick([s.id]); cam.free = false; sound('tick'); }; return b; })); }
   for (const s of f) { const b = $('s' + s.id), q = s.hp / s.max; b.className = sel.has(s.id) ? 'on' : ''; b.style.setProperty('--hp', q * 100 + '%'); b.style.setProperty('--c', q > .4 ? '#7fd05c' : '#f0a03c'); }
   $('bAll').className = f.length > 1 && f.every(s => sel.has(s.id)) ? 'on' : '';
-  for (const b of $('yard').children) { const t = b.dataset.t, q = G.queue[1], n = q.filter(x => x.type === t).length; b.className = G.gold[1] < TYPES[t].cost ? 'no' : ''; b.querySelector('u').hidden = !n; b.querySelector('u').textContent = n; b.style.setProperty('--p', q[0]?.type === t ? (1 - q[0].t / q[0].T) * 100 + '%' : '0%'); }
-  $('cool').style.setProperty('--h', G.cool[1] / 14 * 100 + '%'); $('gold').textContent = Math.floor(G.gold[1]); $('inc').textContent = '+' + income(1) + '/s'; const t = Math.ceil(G.t); $('time').textContent = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); const best = teams().filter(t => t !== 1).sort((a, b) => teamPts(b) - teamPts(a))[0]; $('ptA').textContent = teamPts(1); $('ptB').textContent = teamPts(best); $('ptA').style.color = lcol(1); $('ptB').style.color = lcol(best);
+  for (const b of $('yard').children) { const t = b.dataset.t, q = G.queue[1], n = q.filter(x => x.type === t).length; b.hidden = !allowed('ships', t); b.className = G.gold[1] < TYPES[t].cost ? 'no' : ''; b.querySelector('u').hidden = !n; b.querySelector('u').textContent = n; b.style.setProperty('--p', q[0]?.type === t ? (1 - q[0].t / q[0].T) * 100 + '%' : '0%'); }
+  $('cool').style.setProperty('--h', G.cool[1] / 14 * 100 + '%'); $('gold').textContent = Math.floor(G.gold[1]); $('inc').textContent = '+' + income(1) + '/s'; const t = Math.ceil(G.t); $('time').textContent = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); const best = teams().filter(t => t !== 1).sort((a, b) => teamPts(b) - teamPts(a))[0]; $('ptA').textContent = teamPts(1); $('ptB').textContent = teamPts(best); $('ptA').style.color = lcol(1); $('ptB').style.color = lcol(best); drawAim();
   $('bHome').hidden = !cam.free; $('bPort').hidden = G.out[1]; drawPort();
-  const own = G.ports.some(p => !p.side && p.own === 1), h = !G.moved ? 'Tippe aufs Meer: Deine Flotte segelt dorthin.' : !own && G.t > ROUND - 100 ? 'Ankere vor einem freien Hafen, bis er deine Farbe hat.' : !G.built && G.gold[1] >= 150 && G.t > ROUND - 150 ? 'Du hast genug Gold: Baue unten ein neues Schiff.' : !G.works && G.gold[1] >= 150 && G.t < ROUND - 70 && !G.out[1] ? 'Tippe deinen Hafen an, um ihn auszubauen.' : !G.fought && G.t < ROUND - 80 ? 'Tippe ein feindliches Schiff oder einen Turm an, um anzugreifen.' : ''; $('hint').hidden = !h; if (h && $('hint').textContent !== h) $('hint').textContent = h;
+  const own = G.ports.some(p => !p.side && p.own === 1), h = !G.moved ? 'Tippe aufs Meer: Deine Flotte segelt dorthin.' : !own && G.t > G.len - 100 ? 'Ankere vor einem freien Hafen, bis er deine Farbe hat.' : !G.built && G.gold[1] >= 150 && G.t > G.len - 150 ? 'Du hast genug Gold: Baue unten ein neues Schiff.' : !G.works && G.gold[1] >= 150 && G.t < G.len - 70 && (!G.lv || G.lv.works.length) && !G.out[1] ? 'Tippe deinen Hafen an, um ihn auszubauen.' : !G.fought && G.t < G.len - 80 ? 'Tippe ein feindliches Schiff oder einen Turm an, um anzugreifen.' : ''; $('hint').hidden = !h; if (h && $('hint').textContent !== h) $('hint').textContent = h;
 }
 $('yard').innerHTML = Object.entries(TYPES).filter(([, t]) => t.cost).map(([k, t]) => `<button id="b-${k}" data-t="${k}" aria-label="${t.name} bauen, ${t.cost} Gold"><em></em><canvas></canvas><u hidden></u><span>${t.name}</span><span><svg><use href="#i-gold"/></svg>${t.cost}</span></button>`).join('');
 for (const b of $('yard').children) { shipIcon(b.querySelector('canvas'), b.dataset.t); b.onclick = () => { if (mode !== 'play') return; const r = Net.act('b', b.dataset.t); if (r === 'ok') { G.built = true; sound('coin'); } else say(r === 'gold' ? 'Dafür fehlt noch Gold' : r === 'out' ? 'Dein Hafen ist gefallen, neue Schiffe gibt es nicht mehr' : 'Mehr als ' + G.max + ' Schiffe kann dein Hafen nicht versorgen'); drawBar(); }; }
@@ -144,7 +150,7 @@ function drawPort() {
   if (port && (port.own !== 1 || (port.side && G.out[1]))) port = null; $('port').hidden = !port; if (!port) return;
   // Schneller gebaut wird nur mit der Werft im Heimathafen
   $('portN').textContent = port.name; $('yardT').textContent = port.side ? 'schneller bauen und reparieren' : 'schneller reparieren'; $('portG').textContent = '+' + (3 + WORKS.market.gold * port.m) + ' Gold/s';
-  for (const b of $('works').children) { const k = b.dataset.w, W = WORKS[k], n = level(port, k), c = price(port, k), m = maxLevel(port, k); b.className = c === undefined ? 'max' : G.gold[1] < c ? 'no' : ''; b.querySelector('b').textContent = W.name + (m > 1 ? ' ' + n + '/' + m : ''); b.querySelector('em').textContent = c === undefined ? 'Fertig' : c + ' Gold'; }
+  for (const b of $('works').children) { const k = b.dataset.w, W = WORKS[k], n = level(port, k); b.hidden = !allowed('works', k); const c = price(port, k), m = maxLevel(port, k); b.className = c === undefined ? 'max' : G.gold[1] < c ? 'no' : ''; b.querySelector('b').textContent = W.name + (m > 1 ? ' ' + n + '/' + m : ''); b.querySelector('em').textContent = c === undefined ? 'Fertig' : c + ' Gold'; }
 }
 for (const b of $('works').children) b.onclick = () => { if (!port || mode !== 'play') return; const k = b.dataset.w, r = Net.act('u', port, k); if (r === 'ok') { G.works = true; sound('coin'); say({ market: 'Der Markt wächst: +2 Gold pro Sekunde', tower: 'Ein neuer Turm wird gebaut', yard: port.side ? 'Die Werft baut und repariert jetzt schneller' : 'Die Werft repariert jetzt schneller' }[k]); } else if (r === 'gold') say('Dafür fehlt noch Gold'); else if (r === 'max') say('Das ist hier schon voll ausgebaut'); drawBar(); };
 $('portX').onclick = () => { port = null; drawPort(); };
@@ -165,26 +171,42 @@ function sound(k, at, vol = 1) {
 }
 HOOK.say = say; HOOK.sound = sound; HOOK.born = s => { if (sel.size > 1 || !sel.size) sel.add(s.id); };
 const who = t => G.mode === 'team' ? 'Das andere Team' : G.names[t] === 'Computer' || !G.names[t] ? base(t).name : G.names[t];
+const AIMTEXT = { goal: 'Level geschafft! Die Häfen gehören euch.', fallen: 'Beide Heimathäfen sind gefallen.', late: 'Die Zeit ist um, das Ziel ist nicht erreicht.' };
 HOOK.won = (w, why) => {
   sound(w === 1 ? 'win' : 'low'); $('endT').textContent = w === 1 ? 'Sieg!' : w ? 'Niederlage' : why === 'left' ? 'Abgebrochen' : 'Unentschieden';
-  $('endP').textContent = why === 'left' ? (G.P > 2 ? 'Der Gastgeber hat das Spiel verlassen.' : 'Dein Freund hat das Spiel verlassen.') : why === 'quit' ? (w === 1 ? 'Dein Freund hat aufgegeben.' : 'Du hast die Runde aufgegeben.') : why === 'towers' ? G.P > 2 ? (w === 1 ? 'Alle Gegner sind gefallen, das Meer gehört ' + (G.mode === 'team' ? 'euch.' : 'dir.') : who(w) + ' beherrscht das Meer.') : (w === 1 ? base(2).name + ' ist gefallen, das Meer gehört dir.' : base(1).name + ' hat keine Türme mehr.') : w === 1 ? 'Die Zeit ist um, und ' + (G.mode === 'team' ? 'ihr habt' : 'du hast') + ' die meisten Punkte.' : w ? 'Die Zeit ist um, ' + (G.P > 2 ? who(w) : 'der Feind') + ' hat mehr Punkte.' : 'Die Zeit ist um, es steht unentschieden.';
+  if (w === 1 && G.lv && why === 'goal') campDone(G.lv.id);
+  $('endP').textContent = G.lv && AIMTEXT[why] ? AIMTEXT[why] : why === 'left' ? (G.P > 2 ? 'Der Gastgeber hat das Spiel verlassen.' : 'Dein Freund hat das Spiel verlassen.') : why === 'quit' ? (w === 1 ? 'Dein Freund hat aufgegeben.' : 'Du hast die Runde aufgegeben.') : why === 'towers' ? G.P > 2 ? (w === 1 ? 'Alle Gegner sind gefallen, das Meer gehört ' + (G.mode === 'team' ? 'euch.' : 'dir.') : who(w) + ' beherrscht das Meer.') : (w === 1 ? base(2).name + ' ist gefallen, das Meer gehört dir.' : base(1).name + ' hat keine Türme mehr.') : w === 1 ? 'Die Zeit ist um, und ' + (G.mode === 'team' ? 'ihr habt' : 'du hast') + ' die meisten Punkte.' : w ? 'Die Zeit ist um, ' + (G.P > 2 ? who(w) : 'der Feind') + ' hat mehr Punkte.' : 'Die Zeit ist um, es steht unentschieden.';
   const P = k => G.ports.filter(p => !p.side && p.own === k).length, rows = [['Punkte', Math.floor(G.pts[1]), Math.floor(G.pts[2])], ['Schiffe versenkt', G.sunk[1], G.sunk[2]], ['Türme zerstört', G.razed[1], G.razed[2]], ['Häfen gehalten', P(1), P(2)]];
   $('endS').className = G.P > 2 ? 'many' : ''; if (G.P > 2) {
     const cell = (t, x, c) => { const e = document.createElement(t); e.textContent = x; if (c) e.style.color = c; return e; };
-    $('endS').replaceChildren(cell('dt', ''), cell('dd', 'Punkte'), cell('dd', 'Schiffe'), cell('dd', 'Türme'), ...sides().sort((a, b) => (G.mode === 'team' ? teamPts(teamOf(b)) - teamPts(teamOf(a)) || teamOf(a) - teamOf(b) : 0) || G.pts[b] - G.pts[a]).flatMap(s => [cell('dt', s === 1 ? 'Du' : G.names[s] === 'Computer' || !G.names[s] ? base(s).name : G.names[s], COL[G.look[s]]), cell('dd', Math.floor(G.pts[s])), cell('dd', G.sunk[s]), cell('dd', G.razed[s])]));
-  } else $('endS').innerHTML = '<dt></dt><dd class="h">Du</dd><dd class="h">Feind</dd>' + rows.map(r => `<dt>${r[0]}</dt><dd>${r[1]}</dd><dd>${r[2]}</dd>`).join(''); $('bAgain').textContent = why === 'left' ? 'Zum Hauptmenü' : G.net ? 'Revanche' : 'Noch eine Runde'; $('bAgain').disabled = G.net === 'guest' && G.P > 2 && why !== 'left'; if ($('bAgain').disabled) $('bAgain').textContent = 'Warte auf den Gastgeber …'; $('bLeave').hidden = !G.net || why === 'left'; const g = G; setTimeout(() => { if (G === g) show('end'); }, why === 'towers' || why === 'time' ? 1500 : 0);
+    $('endS').replaceChildren(cell('dt', ''), cell('dd', 'Punkte'), cell('dd', 'Schiffe'), cell('dd', 'Türme'), ...sides().filter(base).sort((a, b) => (G.mode === 'team' ? teamPts(teamOf(b)) - teamPts(teamOf(a)) || teamOf(a) - teamOf(b) : 0) || G.pts[b] - G.pts[a]).flatMap(s => [cell('dt', s === 1 ? 'Du' : G.names[s] === 'Computer' || !G.names[s] ? base(s).name : G.names[s], COL[G.look[s]]), cell('dd', Math.floor(G.pts[s])), cell('dd', G.sunk[s]), cell('dd', G.razed[s])]));
+  } else $('endS').innerHTML = '<dt></dt><dd class="h">Du</dd><dd class="h">Feind</dd>' + rows.map(r => `<dt>${r[0]}</dt><dd>${r[1]}</dd><dd>${r[2]}</dd>`).join(''); $('bAgain').textContent = why === 'left' ? 'Zum Hauptmenü' : G.net ? 'Revanche' : 'Noch eine Runde'; $('bAgain').disabled = G.net === 'guest' && G.P > 2 && why !== 'left'; if ($('bAgain').disabled) $('bAgain').textContent = 'Warte auf den Gastgeber …'; $('bLeave').hidden = (!G.net && !G.lv) || why === 'left'; if (G.lv && G.net !== 'guest' && why !== 'left') $('bAgain').textContent = w === 1 && nextLevel() ? 'Nächstes Level' : 'Noch einmal'; if (G.lv) G.won = w === 1; const g = G; setTimeout(() => { if (G === g) show('end'); }, ['towers', 'time', 'goal', 'fallen', 'late'].includes(why) ? 1500 : 0);
 };
 
 /* ---------- Ablauf ---------- */
-function show(m) { mode = m; awake(); ptr.clear(); $('start').hidden = m !== 'title'; $('paused').hidden = m !== 'pause' && m !== 'menu'; $('friend').hidden = m !== 'friend'; $('end').hidden = m !== 'end'; for (const i of ['top', 'map', 'bar']) $(i).hidden = m === 'title' || m === 'friend'; if (m !== 'play') { port = null; $('port').hidden = $('bPort').hidden = true; $('hint').hidden = true; $('bHome').hidden = true; } }
+function show(m) { mode = m; awake(); ptr.clear(); $('start').hidden = m !== 'title'; $('camp').hidden = m !== 'camp'; $('paused').hidden = m !== 'pause' && m !== 'menu'; $('friend').hidden = m !== 'friend'; $('end').hidden = m !== 'end'; for (const i of ['top', 'map', 'bar']) $(i).hidden = menu(); if (menu()) $('aim').hidden = true; if (m !== 'play') { port = null; $('port').hidden = $('bPort').hidden = true; $('hint').hidden = true; $('bHome').hidden = true; } }
 function begin(d, net = null, opt = { kind }) { newGame(d?.diff ?? diff, d, net, opt); if (opt.look) G.look = opt.look; cardKey = ''; for (const b of $('yard').children) shipIcon(b.querySelector('canvas'), b.dataset.t); pick(fleet(1).map(s => s.id)); cam.free = false; const f = focus(); if (f) { cam.x = isoX(f.x, f.y); cam.y = isoY(f.x, f.y); } setZoom(Math.min(VW, VH) < 560 ? 1 : 1.35); show('play'); drawBar(); }
-$('bStart').onclick = () => { audio(); begin(); }; const toTitle = () => { Net.leave(); demo(); show('title'); }; $('bLeave').onclick = toTitle;
-$('bAgain').onclick = () => { if (Net.on && G.net === 'host' && G.P > 2) Net.rematch(); else if (Net.on && G.net) { $('bAgain').textContent = 'Warte auf deinen Freund …'; $('bAgain').disabled = true; Net.rematch(); } else toTitle(); };
+$('bStart').onclick = () => { audio(); begin(); }; const toTitle = () => { const l = G.lv && G.net !== 'guest'; Net.leave(); demo(); if (l) openCamp(); else show('title'); }; $('bLeave').onclick = toTitle;
+$('bAgain').onclick = () => { const k = G.lv && (G.won && nextLevel()?.id || G.lv.id); if (Net.on && G.net === 'host' && G.P > 2) Net.rematch(k || undefined); else if (k && !G.net) begin(null, null, { kind: k }); else if (Net.on && G.net) { $('bAgain').textContent = 'Warte auf deinen Freund …'; $('bAgain').disabled = true; Net.rematch(); } else toTitle(); };
 $('bPause').onclick = () => { if (mode === 'play' && !G.over) { $('pauseT').textContent = G.net ? 'Kurs halten!' : 'Pause'; $('pauseP').hidden = !G.net; $('pauseP').textContent = G.P > 2 ? (G.net === 'host' ? 'Das Spiel läuft weiter. Gehst du, endet es für alle.' : 'Das Spiel läuft weiter. Gehst du, übernimmt der Computer deine Flotte.') : 'Gegen einen Freund läuft das Spiel weiter.'; show(G.net ? 'menu' : 'pause'); } }; $('bResume').onclick = () => { audio(); show('play'); }; $('bQuit').onclick = () => { if (G.net && G.P > 2) toTitle(); else if (G.net === 'guest') { Net.act('q'); show('play'); } else finish(2, 'quit'); };
 $('bSound').onclick = () => { mute = !mute; store.set('mute', mute); if (!ac) audio(); if (master) master.gain.value = mute ? 0 : .7; snd(); }; const snd = () => $('uSound').setAttribute('href', mute ? '#i-mute' : '#i-sound'); snd();
-const setDiff = d => { diff = d; store.set('diff', d); for (const b of $('diff').children) { b.className = +b.dataset.d === d ? 'on' : ''; b.setAttribute('aria-pressed', +b.dataset.d === d); } }; for (const b of $('diff').children) b.onclick = () => setDiff(+b.dataset.d); setDiff([0, 1, 2].includes(diff) ? diff : 0);
+const DIFFS = document.querySelectorAll('.diff button'), setDiff = d => { diff = d; store.set('diff', d); for (const b of DIFFS) { b.className = +b.dataset.d === d ? 'on' : ''; b.setAttribute('aria-pressed', +b.dataset.d === d); } }; for (const b of DIFFS) b.onclick = () => setDiff(+b.dataset.d); setDiff([0, 1, 2].includes(diff) ? diff : 0);
 const setKind = k => { kind = k; store.set('kind', k); for (const b of document.querySelectorAll('.kinds button')) { b.classList.toggle('on', b.dataset.k === k); b.setAttribute('aria-pressed', b.dataset.k === k); } $('about').textContent = { duel: 'Zerstöre alle Kanonentürme deines Gegners, bevor deine eigenen fallen.', team: 'Zwei Kapitäne gegen zwei. Ein Team verliert, wenn beide Häfen gefallen sind.', ffa: 'Fünf Kapitäne, jeder gegen jeden. Wer alle Türme daheim verliert, scheidet aus.' }[k]; if (MAP !== k) demo(); };
 for (const b of document.querySelectorAll('.kinds button')) b.onclick = () => setKind(b.dataset.k);
+/* ---------- Kampagne ---------- */
+// Bis die erste Etappe auf echten Handys getestet ist, zeigt nur der Link mit #kampagne den Knopf
+let campLv = LEVELS[0].id; const done = () => { const d = store.get('camp', []); return Array.isArray(d) ? d : []; };
+const nextLevel = () => LEVELS[LEVELS.indexOf(G.lv) + 1], isOpen = i => !i || done().includes(LEVELS[i - 1].id);
+function campDone(id) { if (!done().includes(id)) store.set('camp', [...done(), id]); }
+function openCamp() { const i = LEVELS.findIndex((l, i) => isOpen(i) && !done().includes(l.id)); setLevel(LEVELS[i < 0 ? 0 : i].id); show('camp'); }
+function setLevel(id) {
+  campLv = id; const l = MAPS[id].level; $('kStory').textContent = l.story; $('kGoal').textContent = l.goal; $('kTip').textContent = l.tip;
+  $('levels').replaceChildren(...LEVELS.map((l, i) => { const b = document.createElement('button'), s = document.createElement('small'); b.type = 'button'; b.className = l.id === id ? 'on' : ''; b.disabled = !isOpen(i); b.setAttribute('aria-pressed', l.id === id); s.textContent = done().includes(l.id) ? 'Geschafft' : b.disabled ? 'Gesperrt' : 'Offen'; b.append(i + 1 + '. ' + l.name, s); b.onclick = () => setLevel(l.id); return b; }));
+}
+// Die Nummer hinter ?v= in index.html steigt mit jedem Update und zeigt, welche Fassung wirklich geladen ist
+$('ver').textContent = 'Version ' + (/[?&]v=(\d+)/.exec(document.querySelector('script[src*="js/ui.js"]')?.src)?.[1] || '?');
+if (/^#kampagne$/i.test(location.hash)) store.set('campOn', true); $('bCamp').hidden = !store.get('campOn', false);
+$('bCamp').onclick = () => { audio(); openCamp(); }; $('kBack').onclick = () => show('title'); $('kSolo').onclick = () => { audio(); begin(null, null, { kind: campLv }); };
 let lock = null, beat = null, locking = false;
 async function awake() { // Bildschirm anlassen, solange gespielt oder auf Freunde gewartet wird
   const want = ['play', 'menu', 'friend'].includes(mode) && !document.hidden;
@@ -213,7 +235,7 @@ function frame(ms) {
   const live = mode === 'play' || mode === 'menu' || mode === 'end'; advance(dt, live);
   if (mode === 'play' && !cam.free) { const f = focus(); if (f) { const k = 1 - Math.exp(-dt * 5); cam.x += (isoX(f.x, f.y) - cam.x) * k; cam.y += (isoY(f.x, f.y) - cam.y) * k; clampCam(); } }
   drawWorld(); drawOver();
-  if ((uiT -= dt) <= 0 && mode !== 'title' && mode !== 'friend') { uiT = .12; drawMap(); if (mode === 'play' || mode === 'menu') drawBar(); if (now > toastT) $('toast').className = ''; }
+  if ((uiT -= dt) <= 0 && !menu()) { uiT = .12; drawMap(); if (mode === 'play' || mode === 'menu') drawBar(); if (now > toastT) $('toast').className = ''; }
   prepaint();
 }
 addEventListener('resize', resize); resize(); demo(); setKind(kind); show('title'); Net.wire();
