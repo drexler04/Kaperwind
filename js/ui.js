@@ -33,6 +33,8 @@ function drawWorld() {
   for (const k of G.wake) { const x = isoX(k.x, k.y) - L, y = isoY(k.x, k.y) - T, f = 1 - k.t / 1.9, o = 3 + k.t * 6, nx = -Math.sin(k.a), ny = Math.cos(k.a), ux = isoX(nx, ny) / 45 * o, uy = isoY(nx, ny) / 45 * o; wx.globalAlpha = f * .6; for (const s of [-1, 1]) wx.fillRect(Math.round(x + ux * s) - 1, Math.round(y + uy * s), 3, 1); wx.globalAlpha = f * .28; wx.fillRect(Math.round(x) - 2, Math.round(y), 5, 2); }
   wx.globalAlpha = 1;
   if (!menu()) for (const s of G.ships) if (sel.has(s.id) && s.hp > 0) { ring(s, L, T, '#ffe27a', 1); if (s.path.length && !s.target) { const p = s.path[s.path.length - 1]; const x = isoX(p.x, p.y) - L, y = isoY(p.x, p.y) - T; wx.strokeStyle = '#ffe27a'; wx.lineWidth = 1; wx.beginPath(); wx.ellipse(x, y, 6, 3, 0, 0, 7); wx.stroke(); } }
+  // Reparaturkreis: nur an eigenen und verbündeten Häfen, wenn ein beschädigtes eigenes Schiff in der Nähe ist
+  if (mode !== 'title' && mode !== 'friend') { const hurt = G.ships.filter(s => s.side === 1 && s.hp > 0 && s.hp < s.max * .9); for (const p of G.ports) if (p.own && !foes(p.own, 1) && !(p.side && G.out[p.side]) && hurt.some(s => Math.hypot(s.x - p.dx, s.y - p.dy) < 13)) mend(p, L, T); }
   const tg = new Set(G.ships.filter(s => s.side === 1 && sel.has(s.id) && s.target).map(s => s.target)); for (const e of tg) ring(e, L, T, '#ff5a3c', e.tower ? 1.3 : 1.05);
   // Objekte und Schiffe nach Tiefe
   const dyn = []; for (const s of G.ships) dyn.push({ d: isoY(s.x, s.y), s }); for (const c of G.crates) dyn.push({ d: isoY(c.x, c.y), c }); if (G.hoard) dyn.push({ d: isoY(G.hoard.x, G.hoard.y), h: G.hoard }); dyn.sort((a, b) => a.d - b.d);
@@ -48,6 +50,10 @@ function drawWorld() {
   }
   wx.globalAlpha = 1; wx.fillStyle = '#fbfaf4';
   if (!calm && fine) for (const g of GULLS) { const a = now * g.s + g.p, x = Math.round(isoX(g.c.x + Math.cos(a) * g.r, g.c.y + Math.sin(a) * g.r) - L), y = Math.round(isoY(g.c.x + Math.cos(a) * g.r, g.c.y + Math.sin(a) * g.r) - T - 70), u = Math.round(Math.sin(now * 7 + g.p) * 2); wx.fillRect(x - 1, y, 3, 2); wx.fillRect(x - 4, y - u, 3, 1); wx.fillRect(x + 2, y - u, 3, 1); }
+}
+function mend(p, L, T) { // Radius 4 wie in game.js
+  const x = isoX(p.dx, p.dy) - L, y = isoY(p.dx, p.dy) - T; wx.beginPath(); wx.ellipse(x, y, 4 * 45, 4 * 22.5, 0, 0, 7); wx.fillStyle = 'rgba(127,208,92,.13)'; wx.fill(); wx.strokeStyle = '#9be676'; wx.lineWidth = 2; wx.setLineDash([7, 6]); wx.stroke(); wx.setLineDash([]);
+  wx.fillStyle = '#d8ffc4'; wx.fillRect(x - 2, y - 8, 4, 14); wx.fillRect(x - 7, y - 3, 14, 4); // Kreuz am Ankerplatz
 }
 function ring(e, L, T, c, k) { const r = (e.tower ? 27 : SHIPLOOK[e.type].L * 20) * k + (calm ? 0 : Math.sin(now * 5) * 1.2); wx.strokeStyle = c; wx.lineWidth = 2; wx.beginPath(); wx.ellipse(isoX(e.x, e.y) - L, isoY(e.x, e.y) - T, r, r / 2, 0, 0, 7); wx.stroke(); }
 function drawDyn({ s, c, h }, L, T) {
