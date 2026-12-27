@@ -56,7 +56,7 @@ function settle() {
       for (const a of I.tow || []) { const p = shore(I, a, .85); TOWERS.push(add('tower', p.x, p.y, { side: I.side, port: I.id })); taken.push([p.x, p.y, .9]); ROADS.push([I.x, I.y, p.x, p.y]); }
       // Zwei Bauplätze für Türme links und rechts vom Hafen
       for (const a of [-1, 1]) { const p = shore(I, I.ang + a * (I.side ? 17 : 27), .85); TOWERS.push(add('tower', p.x, p.y, { side: I.side, port: I.id, slot: I.id })); taken.push([p.x, p.y, .7]); }
-      if (I.side === 2) { add('castle', I.x, I.y); taken.push([I.x, I.y, 1.6]); }
+      if (I.side === 2 || (I.side === 4 && MAPS[MAP].level)) { add('castle', I.x, I.y); taken.push([I.x, I.y, 1.6]); }
       else {
         ROADS.push([I.x - 3, I.y, I.x, I.y], [I.x, I.y - 3.4, I.x, I.y + 3.4]);
         const spots = []; for (let i = -5; i <= 5; i++) for (let j = -5; j <= 5; j++) { const x = I.x + i * 1.3 + .62, y = I.y + j * 1.3 + .62; if (coast(x, y) > 1.3) spots.push([x, y, Math.hypot(i + .5, j + .5) + r() * .4]); }

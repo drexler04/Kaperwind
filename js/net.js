@@ -64,7 +64,9 @@ const Net = (() => {
 
   /* ---- Lobby ---- */
   const pair = () => lobby === 'duel' || !!MAPS[lobby].level; // zwei Handys: sobald der andere da ist, geht es los
-  const seatsLeft = () => { const n = MAPS[lobby].seats, used = new Set([...members.values()].map(m => m.seat)); if (MAPS[lobby].level) return used.size ? [] : [3]; return Array.from({ length: n - 1 }, (_, i) => i + 2).filter(s => !used.has(s)); };
+  // In der Kampagne darf der Mitspieler nach einem Abbruch wieder einsteigen. Wer sechs Sekunden still war, macht seinen Platz frei
+  const stale = m => started && performance.now() - m.heard > 6000;
+  const seatsLeft = () => { const n = MAPS[lobby].seats, used = new Set([...members.values()].map(m => m.seat)); if (MAPS[lobby].level) return [...members.values()].some(m => !stale(m)) ? [] : [3]; return Array.from({ length: n - 1 }, (_, i) => i + 2).filter(s => !used.has(s)); };
   const seatMap = () => Object.fromEntries([...members].map(([id, m]) => [id, m.seat]));
   const names = () => { const n = Array(MAPS[lobby].seats + 1).fill(''); n[1] = myName(); for (const m of members.values()) n[m.seat] = m.name; return n; };
   // Bis zum Start hält ein eigener Takt die Lobby aktuell
@@ -91,7 +93,7 @@ const Net = (() => {
   function snapshot() {
     events = events.filter(e => now - e[1] < (e[2] === 'm' ? 2.5 : 1.2)).slice(-40);
     const acks = Array(G.P + 1).fill(0); for (const m of members.values()) acks[m.seat] = m.ack; const guest = s => s !== 1 && !G.bot[s];
-    const S = { n: round, md: G.map, g: G.aim ? [G.aim.held, r2(G.aim.t)] : 0, b: ++beat, free: 0, nm: G.names, t: r2(G.t), y: sides().map(s => [Math.floor(G.gold[s]), r2(G.cool[s]), acks[s], Math.floor(G.pts[s]), G.sunk[s], G.razed[s], guest(s) ? G.queue[s].map(q => [KEYS.indexOf(q.type), r2(q.t)]) : 0]),
+    const S = { n: round, md: G.map, g: G.aim ? [G.aim.held, r2(G.aim.t), G.aim.foe, G.diff] : 0, b: ++beat, free: G.lv && !G.over ? seatsLeft().length : 0, nm: G.names, t: r2(G.t), y: sides().map(s => [Math.floor(G.gold[s]), r2(G.cool[s]), acks[s], Math.floor(G.pts[s]), G.sunk[s], G.razed[s], guest(s) ? G.queue[s].map(q => [KEYS.indexOf(q.type), r2(q.t)]) : 0]),
       s: G.ships.map(s => [s.id, KEYS.indexOf(s.type), s.side, r2(s.x), r2(s.y), r2(s.a % 6.283185), r2(s.v), Math.ceil(s.hp), guest(s.side) ? (s.target ? s.target.id : s.path.length ? 'm' : 0) : 0]),
       w: G.towers.map(t => Math.ceil(t.hp)), o: G.ports.map(p => [p.own, p.by || 0, r2(p.cap), p.m, p.w]), x: G.crates.map(c => [r2(c.x), r2(c.y), Math.ceil(c.t)]), h: G.hoard ? [r2(G.hoard.x), G.hoard.r, r2(G.hoard.cap), G.hoard.by] : 0, e: events.map(([n, , ...a]) => [n, ...a]), f: G.over ? G.res : 0 };
     while (S.e.length && new Blob([JSON.stringify(S)]).size > 3600) S.e.splice(0, 4); return S; // der Raum erlaubt 4 KiB
@@ -99,7 +101,7 @@ const Net = (() => {
   function receive(m, from) {
     if (!m || typeof m !== 'object' || !role) return; if (role === 'h') { fromGuest(m, from); return; }
     if (m.full) { fail('full'); return; }
-    if (m.bye) { if (!started) fail('bye'); else over(); return; }
+    if (m.bye) { store.set('crew', null); if (!started) fail('bye'); else over(); return; }
     heard = performance.now(); if (from) { if (m.n) fromHost(m, from); else if (m.lob && !started) { if (!MAPS[m.lob]) { $('fText').textContent = 'Dein Spiel ist veraltet. Bitte lade die Seite neu.'; return; } lobby = m.lob; $('fText').textContent = pair() ? 'Verbunden. Gleich geht es los.' : 'Du bist an Bord. Der Gastgeber startet die Runde.'; showSeats(Array.isArray(m.nm) ? m.nm : [], from); } }
   }
   // Gegenüber ist weg: Runde beenden oder am Ende nur noch zum Hauptmenü
@@ -107,7 +109,7 @@ const Net = (() => {
   function drop(id, m) { members.delete(id); if (!started) { showSeats(); pulse(); return; } if (G.P === 2) { over(); return; } if (!G.over && !G.out[m.seat]) { G.bot[m.seat] = true; tellAll(m.name + ' ist weg, der Computer übernimmt'); } }
   function fromGuest(m, id) {
     let g = members.get(id); if (m.bye) { if (g) drop(id, g); return; }
-    if (!g) { const s = seatsLeft()[0]; if (started || !s) return; g = { seat: s, name: nick(m.name) || 'Kapitän', heard: 0, ack: 0, again: 0 }; members.set(id, g); g.heard = performance.now(); sound('bell'); if (pair()) { startRound(); return; } showSeats(); pulse(); return; }
+    if (!g) { const s = seatsLeft()[0]; if (!s || (started && (!G.lv || G.over))) return; if (started) members.clear(); g = { seat: s, name: nick(m.name) || 'Kapitän', heard: 0, ack: 0, again: 0 }; members.set(id, g); g.heard = performance.now(); sound('bell'); if (started) { if (!G.out[s]) G.bot[s] = false; tellAll(g.name + ' ist wieder an Bord'); return; } if (pair()) { startRound(); return; } showSeats(); pulse(); return; }
     g.heard = performance.now(); if (m.name) g.name = nick(m.name) || g.name; if (!started) return;
     if (G.bot[g.seat] && !G.out[g.seat]) { G.bot[g.seat] = false; tellAll(g.name + ' ist wieder da'); }
     g.again = num(m.a); if (Array.isArray(m.c)) for (const c of m.c.slice(0, 40)) { if (!Array.isArray(c) || c[0] !== g.ack + 1) continue; g.ack = c[0]; if (m.n === round) command(g.seat, c.slice(1)); }
@@ -127,9 +129,10 @@ const Net = (() => {
     if (!MAPS[m.md] || !Array.isArray(m.s) || !Array.isArray(m.y)) return;
     if (m.n !== round) {
       if (m.f) return; round = m.n; me = int(seat, 2, MAPS[m.md].seats); started = true; ended = 0; cmds = []; lastBeat = 0;
+      if (MAPS[m.md].level) store.set('crew', { code, at: Date.now() });
       const nm = Array.isArray(m.nm) ? m.nm.map(nick) : [], n = MAPS[m.md].seats, sw = s => (MAPS[m.md].mode || m.md) === 'team' ? ((s - 1) ^ (me - 1)) + 1 : s === me ? 1 : s === 1 ? me : s, tab = f => [0, ...Array.from({ length: n }, (_, i) => f(i + 1))];
       // Bei jedem gegen jeden behält jeder seine echte Farbe, damit man sich absprechen kann
-      begin(null, 'guest', { kind: m.md, names: tab(s => nm[sw(s)] || ''), look: tab(s => m.md === 'ffa' ? sw(s) : s) });
+      begin(null, 'guest', { kind: m.md, diff: Array.isArray(m.g) ? int(m.g[3], 0, 2) : undefined, names: tab(s => nm[sw(s)] || ''), look: tab(s => m.md === 'ffa' ? sw(s) : s) });
       G.ships = []; G.ports.forEach(p => { p.side = flip(p.side); p.own = flip(p.own); }); G.towers.forEach(t => { t.side = flip(t.side); t.home = flip(t.home); }); seen = 0; apply(m, true); pick(fleet(1).map(s => s.id)); const f = focus(); if (f) { cam.x = isoX(f.x, f.y); cam.y = isoY(f.x, f.y); }
       say(m.md === 'ffa' ? 'Anker lichten! Deine Farbe ist ' + COLNAME[me] : 'Verbunden. Anker lichten!'); return;
     }
@@ -137,7 +140,7 @@ const Net = (() => {
   }
   function apply(m, first) {
     if (num(m.b) <= lastBeat) return; lastBeat = num(m.b); const my = m.y[me - 1]; cmds = cmds.filter(c => c[0] > my[2]); const free = !cmds.length;
-    G.t = num(m.t); if (G.aim && Array.isArray(m.g)) { G.aim.held = num(m.g[0]); G.aim.t = num(m.g[1]); } m.y.forEach((y, i) => { const s = flip(i + 1); G.gold[s] = num(y[0]); G.cool[s] = num(y[1]); G.pts[s] = num(y[3]); G.sunk[s] = num(y[4]); G.razed[s] = num(y[5]); });
+    G.t = num(m.t); if (G.aim && Array.isArray(m.g)) { G.aim.held = num(m.g[0]); G.aim.t = num(m.g[1]); G.aim.foe = num(m.g[2]); } m.y.forEach((y, i) => { const s = flip(i + 1); G.gold[s] = num(y[0]); G.cool[s] = num(y[1]); G.pts[s] = num(y[3]); G.sunk[s] = num(y[4]); G.razed[s] = num(y[5]); });
     if (free && Array.isArray(my[6])) G.queue[1] = my[6].map(([i, t]) => ({ type: KEYS[i] || 'sloop', t: num(t), T: TYPES[KEYS[i] || 'sloop'].time }));
     if (Array.isArray(m.nm)) m.nm.forEach((v, i) => { if (i) G.names[flip(i)] = nick(v); });
     const ids = new Set(), fresh = [];
@@ -161,7 +164,7 @@ const Net = (() => {
 
   /* ---- je Bild ---- */
   function step(dt) {
-    const t = performance.now(), old = role === 'g' ? t - heard : G.P === 2 ? t - [...members.values()][0]?.heard : 0, quiet = old > 3500 && mode !== 'end'; if ($('lost').hidden === quiet) $('lost').hidden = !quiet;
+    const t = performance.now(), old = role === 'g' ? t - heard : G.P === 2 ? t - [...members.values()][0]?.heard : 0, quiet = old > 3500 && mode !== 'end'; if ($('lost').hidden === quiet) { $('lost').hidden = !quiet; $('bRetry').hidden = !(role === 'g' && G.lv); }
     if (role === 'h') {
       if (G.P > 2 && !G.over) for (const m of members.values()) if (t - m.heard > GONE && !G.bot[m.seat] && !G.out[m.seat]) { G.bot[m.seat] = true; tellAll('Keine Verbindung zu ' + m.name + ', der Computer übernimmt'); }
       if (!quiet || G.over) tick(dt); if ((sendT -= dt) <= 0) { sendT = G.P > 2 ? .125 : .1; link?.send(snapshot(), seatMap()); } return;
@@ -196,9 +199,11 @@ const Net = (() => {
     $('code').oninput = e => { e.target.value = clean(e.target.value); };
     $('fJoin').onsubmit = e => { e.preventDefault(); audio(); const c = clean($('code').value); $('code').blur(); if (c.length < 4) err('Der Code hat vier Zeichen.'); else connect('g', c); };
     $('bBack').onclick = () => { const waiting = !$('fWait').hidden, camp = role === 'h' && MAPS[lobby].level; leave(); if (camp) show('camp'); else if (waiting) open(); else show('title'); };
-    $('bLost').onclick = () => { leave(); demo(); show('title'); };
+    $('bRetry').onclick = () => { show('friend'); connect('g', code); };
+    $('bLost').onclick = () => { store.set('crew', null); leave(); demo(); show('title'); };
     $('bInvite').onclick = async () => { const text = 'Komm zur Seeschlacht in Kaperwind! Code: ' + code; try { if (navigator.share) await navigator.share({ title: 'Kaperwind', text, url: url() }); else { await navigator.clipboard.writeText(url()); $('bInvite').textContent = 'Link kopiert'; } } catch (e) { if (e?.name !== 'AbortError') $('fHow').textContent = url(); } };
     const h = /^#kw-([a-z0-9]{4})$/i.exec(location.hash); if (h) { open(); $('code').value = clean(h[1]); }
+    const crew = store.get('crew', null); if (!h && crew?.code && Date.now() - crew.at < 12e5) { open(); $('code').value = clean(String(crew.code)); err('Dein Level läuft vielleicht noch. Tippe auf Beitreten, um wieder einzusteigen.'); }
     addEventListener('pagehide', () => link?.send({ bye: 1 }, role === 'h' ? {} : null));
   }
   return { get on() { return !!link; }, act, step, leave, rematch, wire, snapshot };
