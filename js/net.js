@@ -146,7 +146,7 @@ const Net = (() => {
       s.tx = num(x); s.ty = num(y); s.ta = num(a); s.v = num(v); s.hp = num(hp); s.o = o;
     }
     G.ships = G.ships.filter(s => ids.has(s.id) || (s.hp <= 0 && s.sink < 3)); if (!first) fresh.forEach(s => s.side === 1 && HOOK.born(s));
-    m.w.forEach((h, i) => { const t = G.towers[i]; if (!t) return; if (t.hp > 0 && h <= 0 && !first) { HOOK.sound('boom', t, 1.4); for (let j = 0; j < 14; j++) smoke(t.x + rnd(-.5, .5), t.y + rnd(-.5, .5), rnd(0, 1.1), j % 3 ? 'smoke' : 'fire', rnd(.8, 2)); } if (free || !t.slot || t.side !== 1) t.hp = num(h); });
+    m.w.forEach((h, i) => { const t = G.towers[i]; if (!t) return; if (t.hp > 0 && h <= 0 && !first) { HOOK.sound('boom', t, 1.4); for (let j = 0; j < 14; j++) smoke(t.x + rnd(-.5, .5), t.y + rnd(-.5, .5), rnd(0, 1.1), j % 3 ? 'smoke' : 'fire', rnd(.8, 2)); } if (free || !t.port || t.side !== 1) t.hp = num(h); });
     for (const s of sides()) G.out[s] = !alive(s);
     const find = id => G.ships.find(s => s.id === id && s.hp > 0) || G.towers.find(t => t.id === id && t.hp > 0) || null;
     if (free) for (const s of G.ships) if (s.side === 1) { if (s.o === 'm') s.target = null; else { s.target = s.o ? find(s.o) : null; s.path = []; } }

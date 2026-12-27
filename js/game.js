@@ -11,7 +11,7 @@ const TYPES = {
 };
 // Ausbau der Häfen: Markt bringt Gold, Türme schützen, die Werft baut und repariert schneller
 const LOOT = 180;
-const WORKS = { market: { name: 'Markt', cost: [150, 300], gold: 2 }, tower: { name: 'Kanonenturm', cost: [250, 250], hp: 400 }, yard: { name: 'Werft', cost: [200] } };
+const WORKS = { market: { name: 'Markt', cost: [150, 300], gold: 2 }, tower: { name: 'Kanonenturm', cost: [250], hp: 400 }, yard: { name: 'Werft', cost: [200] } };
 const DIFF = [{ inc: .7, aim: .75, gold: 100, group: 3 }, { inc: .85, aim: .9, gold: 150, group: 3 }, { inc: 1.15, aim: 1.05, gold: 250, group: 3 }];
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), rnd = (a, b) => a + Math.random() * (b - a);
 const angDiff = (a, b) => { let d = (a - b) % 6.283185; return d > 3.141593 ? d - 6.283185 : d < -3.141593 ? d + 6.283185 : d; };
@@ -33,7 +33,7 @@ function newGame(diff = 1, d, net = null, opt = {}) {
   G = { net, mode, P, max: P > 2 ? 6 : 8, t: d?.t ?? ROUND, diff, bot: all(s => bots.includes(s)), names: all(s => opt.names?.[s] || (bots.includes(s) ? 'Computer' : '')), look: all(s => s), gold: d?.gold ?? all(s => bots.includes(s) ? DIFF[diff].gold : 200), pts: d?.pts ?? all(() => 0), sunk: d?.sunk ?? all(() => 0), razed: d?.razed ?? all(() => 0), out: all(() => false), queue: all(() => []), cool: all(() => 0), ai: all(() => Math.random() * 1.6), whim: Array.from({ length: 25 }, () => Math.random() * 3), ships: [], balls: [], fx: [], crates: [], wake: [], over: false, crateT: 8, tradeT: 25, moved: !!d };
   G.ports = Object.values(TOWNS).map(T => { const [own, m, w] = d?.ports?.[T.id] || [T.side, 0, 0]; return { ...T, own, m, w, cap: 0 }; }); // m = Marktstufe, w = Werft
   // hp -1 = freier Bauplatz, 0 = Ruine. home = zählt zum Überleben dieser Seite, slot = Hafen des Bauplatzes
-  G.towers = TOWERS.map((o, i) => ({ id: -1 - i, o, x: o.x, y: o.y, side: o.slot ? G.ports.find(p => p.id === o.slot).own : o.side, home: o.side, slot: o.slot || null, grow: 0, max: o.slot ? WORKS.tower.hp : 620, hp: d?.towers?.[i] ?? (o.slot ? -1 : 620), tower: true, re: Math.random() * 2, hit: 0 }));
+  G.towers = TOWERS.map((o, i) => ({ id: -1 - i, o, x: o.x, y: o.y, side: o.slot ? G.ports.find(p => p.id === o.slot).own : o.side, home: o.side, slot: o.slot || null, port: o.port, grow: 0, max: o.slot ? WORKS.tower.hp : 620, hp: d?.towers?.[i] ?? (o.slot ? -1 : 620), tower: true, re: Math.random() * 2, hit: 0 }));
   if (d) { for (const s of d.ships) Object.assign(spawn(s.type, s.side, s.x, s.y), { hp: s.hp, a: s.a }); for (const s of sides()) G.out[s] = !alive(s); }
   // Auf gespiegelten Karten auch die Startplätze spiegeln
   else for (const side of sides()) { const p = base(side), a = p.ang * DEG, c = Math.cos(a), n = Math.sin(a); ['brig', 'sloop'].forEach((t, i) => { const o = (i * 2 - 1) * (mode !== 'ffa' && side % 2 === 0 ? -1 : 1); spawn(t, side, p.dx + c * .6 - n * o, p.dy + n * .6 + c * o).a = a; }); }
@@ -50,10 +50,14 @@ function build(side, type) {
   const T = TYPES[type]; if (!T.cost) return 'no'; if (G.out[side]) return 'out'; if (G.gold[side] < T.cost) return 'gold'; if (fleet(side).length + G.queue[side].length >= G.max) return 'full';
   G.gold[side] -= T.cost; G.queue[side].push({ type, t: T.time, T: T.time }); return 'ok';
 }
-const portTowers = p => G.towers.filter(t => t.slot === p.id), guarded = p => portTowers(p).some(t => t.hp > 0);
+// Alle Türme eines Hafens: daheim die drei vom Start und zwei Bauplätze, sonst nur die Bauplätze
+const portTowers = p => G.towers.filter(t => t.port === p.id), guarded = p => portTowers(p).some(t => t.hp > 0);
 function level(p, what) { return what === 'market' ? p.m : what === 'yard' ? p.w : portTowers(p).filter(t => t.hp > 0).length; }
+// Höchststufe und Preis des nächsten Ausbaus. Jeder Turm kostet gleich viel, auch ein wieder aufgebauter
+const maxLevel = (p, what) => what === 'tower' ? portTowers(p).length : WORKS[what].cost.length;
+const price = (p, what) => { const n = level(p, what); return n >= maxLevel(p, what) ? undefined : WORKS[what].cost[what === 'tower' ? 0 : n]; };
 function upgrade(side, p, what) {
-  if (!p || p.own !== side || (p.side && G.out[side])) return 'no'; const W = WORKS[what], n = level(p, what), cost = W.cost[n]; if (cost === undefined) return 'max'; if (G.gold[side] < cost) return 'gold';
+  if (!p || p.own !== side || (p.side && G.out[side])) return 'no'; const cost = price(p, what); if (cost === undefined) return 'max'; if (G.gold[side] < cost) return 'gold';
   G.gold[side] -= cost; if (what === 'market') p.m++; else if (what === 'yard') p.w = 1; else { const t = portTowers(p).find(t => t.hp <= 0); t.side = side; t.hp = 40; t.grow = t.max - 40; t.re = 3; } return 'ok';
 }
 // Jeder gegen jeden: ab 60 % Restzeit werden die Türme morsch, am Ende halten sie nur ein Viertel

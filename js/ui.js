@@ -142,7 +142,7 @@ function drawPort() {
   if (port && (port.own !== 1 || (port.side && G.out[1]))) port = null; $('port').hidden = !port; if (!port) return;
   // Schneller gebaut wird nur mit der Werft im Heimathafen
   $('portN').textContent = port.name; $('yardT').textContent = port.side ? 'schneller bauen und reparieren' : 'schneller reparieren'; $('portG').textContent = '+' + (3 + WORKS.market.gold * port.m) + ' Gold/s';
-  for (const b of $('works').children) { const k = b.dataset.w, W = WORKS[k], n = level(port, k), c = W.cost[n]; b.className = c === undefined ? 'max' : G.gold[1] < c ? 'no' : ''; b.querySelector('b').textContent = W.name + (W.cost.length > 1 ? ' ' + n + '/' + W.cost.length : ''); b.querySelector('em').textContent = c === undefined ? 'Fertig' : c + ' Gold'; }
+  for (const b of $('works').children) { const k = b.dataset.w, W = WORKS[k], n = level(port, k), c = price(port, k), m = maxLevel(port, k); b.className = c === undefined ? 'max' : G.gold[1] < c ? 'no' : ''; b.querySelector('b').textContent = W.name + (m > 1 ? ' ' + n + '/' + m : ''); b.querySelector('em').textContent = c === undefined ? 'Fertig' : c + ' Gold'; }
 }
 for (const b of $('works').children) b.onclick = () => { if (!port || mode !== 'play') return; const k = b.dataset.w, r = Net.act('u', port, k); if (r === 'ok') { G.works = true; sound('coin'); say({ market: 'Der Markt wächst: +2 Gold pro Sekunde', tower: 'Ein neuer Turm wird gebaut', yard: port.side ? 'Die Werft baut und repariert jetzt schneller' : 'Die Werft repariert jetzt schneller' }[k]); } else if (r === 'gold') say('Dafür fehlt noch Gold'); else if (r === 'max') say('Das ist hier schon voll ausgebaut'); drawBar(); };
 $('portX').onclick = () => { port = null; drawPort(); };
