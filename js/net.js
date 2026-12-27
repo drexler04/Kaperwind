@@ -91,7 +91,7 @@ const Net = (() => {
     const acks = Array(G.P + 1).fill(0); for (const m of members.values()) acks[m.seat] = m.ack; const guest = s => s !== 1 && !G.bot[s];
     const S = { n: round, md: G.mode, b: ++beat, free: 0, nm: G.names, t: r2(G.t), y: sides().map(s => [Math.floor(G.gold[s]), r2(G.cool[s]), acks[s], Math.floor(G.pts[s]), G.sunk[s], G.razed[s], guest(s) ? G.queue[s].map(q => [KEYS.indexOf(q.type), r2(q.t)]) : 0]),
       s: G.ships.map(s => [s.id, KEYS.indexOf(s.type), s.side, r2(s.x), r2(s.y), r2(s.a % 6.283185), r2(s.v), Math.ceil(s.hp), guest(s.side) ? (s.target ? s.target.id : s.path.length ? 'm' : 0) : 0]),
-      w: G.towers.map(t => Math.ceil(t.hp)), o: G.ports.map(p => [p.own, p.by || 0, r2(p.cap), p.m, p.w]), x: G.crates.map(c => [r2(c.x), r2(c.y), Math.ceil(c.t)]), e: events.map(([n, , ...a]) => [n, ...a]), f: G.over ? G.res : 0 };
+      w: G.towers.map(t => Math.ceil(t.hp)), o: G.ports.map(p => [p.own, p.by || 0, r2(p.cap), p.m, p.w]), x: G.crates.map(c => [r2(c.x), r2(c.y), Math.ceil(c.t)]), h: G.hoard ? [r2(G.hoard.x), G.hoard.r, r2(G.hoard.cap), G.hoard.by] : 0, e: events.map(([n, , ...a]) => [n, ...a]), f: G.over ? G.res : 0 };
     while (S.e.length && new Blob([JSON.stringify(S)]).size > 3600) S.e.splice(0, 4); return S; // der Raum erlaubt 4 KiB
   }
   function receive(m, from) {
@@ -151,6 +151,7 @@ const Net = (() => {
     const find = id => G.ships.find(s => s.id === id && s.hp > 0) || G.towers.find(t => t.id === id && t.hp > 0) || null;
     if (free) for (const s of G.ships) if (s.side === 1) { if (s.o === 'm') s.target = null; else { s.target = s.o ? find(s.o) : null; s.path = []; } }
     m.o.forEach(([o, b, c, mk, yd], i) => { const p = G.ports[i]; if (p) { p.own = flip(int(o, 0, G.P)); p.by = flip(int(b, 0, G.P)); p.cap = num(c); if (free) { p.m = int(mk, 0, 2); p.w = int(yd, 0, 1); } for (const t of portTowers(p)) t.side = p.own; } });
+    G.hoard = Array.isArray(m.h) ? { x: num(m.h[0]), y: num(m.h[0]), r: num(m.h[1]), cap: num(m.h[2]), by: flip(int(m.h[3], 0, G.P)) } : null;
     G.crates = m.x.map(([x, y, t]) => ({ x: num(x), y: num(y), t: num(t) }));
     for (const [n, k, a, b, c] of m.e) { if (n <= seen) continue; seen = n; if (first) continue; if (k === 'm') { if (a === me) { say(String(b).slice(0, 90)); if (c) sound(String(c)); } } else if (k === 's') { const s = find(a), e = find(b); if (s && e) shoot(s, e, int(c, 1, 16)); } }
     if (m.f && !ended) { ended = 1; G.over = true; HOOK.won(m.f[0] ? teamOf(flip(int(m.f[0], 1, G.P))) : 0, m.f[1]); }
