@@ -6,7 +6,7 @@
 <meta name="claude:search" content="Seeschlacht-Spiel im Browser: ein Echtzeit-Strategiespiel mit Segelschiffen und Kanonen in isometrischer 90er-Jahre-Grafik. Man tippt Schiffe an, schickt sie übers Meer, erobert Häfen, baut neue Schiffe und zerstört in zehn Minuten die Kanonentürme des Computergegners. Eins gegen eins, zwei gegen zwei oder zu fünft jeder gegen jeden, gegen den Computer oder per Code mit Freunden. Für Handy und Computer.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700&family=Almendra:wght@700&display=swap">
-<link rel="stylesheet" href="css/spiel.css?v=12">
+<link rel="stylesheet" href="css/spiel.css?v=13">
 </head>
 <body>
 <canvas id="world"></canvas><canvas id="over"></canvas>
@@ -17,6 +17,7 @@
   <div class="tools"><button id="bPause" aria-label="Pause"><svg><use href="#i-pause"/></svg></button><button id="bSound" aria-label="Ton an oder aus"><svg><use id="uSound" href="#i-sound"/></svg></button></div>
 </header>
 <canvas id="map" width="240" height="120" aria-label="Seekarte"></canvas>
+<div id="aim" class="wood" hidden><b id="aimT"></b><i><i id="aimP"></i></i></div>
 <p id="hint" hidden></p>
 <div id="toast" role="status"></div>
 <button id="bHome" class="round" aria-label="Zur Flotte" hidden><svg><use href="#i-target"/></svg></button>
@@ -47,9 +48,11 @@
       <li><svg><use href="#i-cannon"/></svg><span><b>Angreifen:</b> Feindliche Schiffe oder Türme antippen. Gefeuert wird zur Seite, der Breitseite-Knopf lässt alle Schiffe sofort schießen, auf Schiffe doppelt.</span></li>
       <li><svg><use href="#i-gold"/></svg><span><b>Häfen erobern:</b> Dort ankern, bis die Flagge deine Farbe hat. Das bringt Gold. Eigene Häfen antippen, um sie auszubauen. Handelsschiffe kapern bringt Extragold. Nach zwei Minuten taucht die Schatzinsel auf.</span></li>
     </ul>
-    <div id="diff" role="group" aria-label="Schwierigkeit"><button data-d="0">Leicht</button><button data-d="1">Mittel</button><button data-d="2">Schwer</button></div>
+    <div id="diff" class="diff" role="group" aria-label="Schwierigkeit"><button data-d="0">Leicht</button><button data-d="1">Mittel</button><button data-d="2">Schwer</button></div>
     <button id="bStart" class="go">Gegen Computer</button>
     <button id="bFriend" class="go red">Mit Freunden</button>
+    <button id="bCamp" class="go green" hidden>Kampagne zu zweit</button>
+    <small id="ver"></small>
   </div>
 </section>
 <section id="friend" class="veil" hidden><div class="sheet small">
@@ -63,6 +66,15 @@
   <div id="fWait" hidden><p id="fText"></p><output id="fCode"></output><button id="bInvite" class="go" hidden>Einladung senden</button><ol id="seats" hidden></ol><p id="fHow"></p><button id="bGo" class="go red" hidden>Runde starten</button></div>
   <p id="fErr" role="alert"></p>
   <button id="bBack" class="plain">Zurück</button>
+</div></section>
+<section id="camp" class="veil" hidden><div class="sheet small">
+  <h2>Kampagne</h2>
+  <div id="levels" role="group" aria-label="Level"></div>
+  <p id="kStory"></p><p><b id="kGoal"></b> <span id="kTip"></span></p>
+  <div class="diff" role="group" aria-label="Schwierigkeit"><button data-d="0">Leicht</button><button data-d="1">Mittel</button><button data-d="2">Schwer</button></div>
+  <button id="kDuo" class="go red">Zu zweit spielen</button>
+  <button id="kSolo" class="go">Allein mit Computer</button>
+  <button id="kBack" class="plain">Zurück</button>
 </div></section>
 <section id="lost" class="veil" hidden><div class="sheet small"><h2>Verbindung</h2><p>Warte auf den anderen Kapitän. Das Spiel geht weiter, sobald die Verbindung wieder steht.</p><button id="bLost" class="plain">Spiel verlassen</button></div></section>
 <section id="paused" class="veil" hidden><div class="sheet small"><h2 id="pauseT">Pause</h2><p id="pauseP" hidden>Gegen einen Freund läuft das Spiel weiter.</p><button id="bResume" class="go">Weiterspielen</button><button id="bQuit" class="plain">Runde aufgeben</button></div></section>
@@ -79,10 +91,11 @@
   <symbol id="i-tower" viewBox="0 0 24 24"><path d="M5 3h3v2.500h2.500V3h3v2.500H16V3h3v6l-2 2v10H7V11L5 9z" fill="currentColor"/><path d="M10.500 21v-4a1.500 1.500 0 0 1 3 0v4z" fill="#3a2413"/></symbol>
   <symbol id="i-target" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="6"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/></g></symbol>
 </svg>
-<script src="js/gfx.js?v=12"></script>
-<script src="js/world.js?v=12"></script>
-<script src="js/game.js?v=12"></script>
-<script src="js/net.js?v=12"></script>
-<script src="js/ui.js?v=12"></script>
+<script src="js/gfx.js?v=13"></script>
+<script src="js/world.js?v=13"></script>
+<script src="js/levels.js?v=13"></script>
+<script src="js/game.js?v=13"></script>
+<script src="js/net.js?v=13"></script>
+<script src="js/ui.js?v=13"></script>
 </body>
 </html>

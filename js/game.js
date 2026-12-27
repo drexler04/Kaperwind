@@ -31,16 +31,18 @@ const teams = () => [...new Set(sides().map(teamOf))], teamPts = t => Math.floor
 // net: null = nur Computergegner, 'host' = rechnet für alle, 'guest' = zeigt nur an
 // opt: kind = Karte und Modus, bots = Seiten des Computers, names = Spielernamen
 function newGame(diff = 1, d, net = null, opt = {}) {
-  const mode = d?.mode || opt.kind || 'duel'; loadMap(mode); const P = MAPS[mode].seats, all = f => [0, ...Array.from({ length: P }, (_, i) => f(i + 1))], bots = opt.bots || (net ? [] : all(s => s).slice(2));
-  G = { net, mode, P, max: P > 2 ? 6 : 8, t: d?.t ?? ROUND, diff, bot: all(s => bots.includes(s)), names: all(s => opt.names?.[s] || (bots.includes(s) ? 'Computer' : '')), look: all(s => s), gold: d?.gold ?? all(s => bots.includes(s) ? DIFF[diff].gold : 200), pts: d?.pts ?? all(() => 0), sunk: d?.sunk ?? all(() => 0), razed: d?.razed ?? all(() => 0), out: all(() => false), queue: all(() => []), cool: all(() => 0), ai: all(() => Math.random() * 1.6), whim: Array.from({ length: 25 }, () => Math.random() * 3), ships: [], balls: [], fx: [], crates: [], wake: [], over: false, hoard: d?.hoard ? { ...d.hoard } : null, hoardDone: !!d?.hoardDone, crateT: 8, tradeT: 25, moved: !!d };
+  const map = d?.mode || opt.kind || 'duel', mode = MAPS[map].mode || map, lv = MAPS[map].level || null; loadMap(map); const P = MAPS[map].seats, all = f => [0, ...Array.from({ length: P }, (_, i) => f(i + 1))], bots = opt.bots || (net ? [] : all(s => s).slice(2));
+  // map = Karte, mode = Regeln, lv = Kampagnenlevel. aim: held = Häfen, t = Sekunden
+  G = { net, map, mode, lv, len: lv?.time ?? ROUND, aim: lv ? { held: 0, t: 0, ...d?.aim } : null, raidT: d?.raidT ?? lv?.raids?.first ?? 0, raidN: d?.raidN ?? 0, P, max: P > 2 ? 6 : 8, t: d?.t ?? lv?.time ?? ROUND, diff, bot: all(s => bots.includes(s)), names: all(s => opt.names?.[s] || (bots.includes(s) ? 'Computer' : '')), look: all(s => s), gold: d?.gold ?? all(s => bots.includes(s) ? DIFF[diff].gold : 200), pts: d?.pts ?? all(() => 0), sunk: d?.sunk ?? all(() => 0), razed: d?.razed ?? all(() => 0), out: all(() => false), queue: all(() => []), cool: all(() => 0), ai: all(() => Math.random() * 1.6), whim: Array.from({ length: 25 }, () => Math.random() * 3), ships: [], balls: [], fx: [], crates: [], wake: [], over: false, hoard: d?.hoard ? { ...d.hoard } : null, hoardDone: !!d?.hoardDone, crateT: 8, tradeT: 25, moved: !!d };
   G.ports = Object.values(TOWNS).map(T => { const [own, m, w] = d?.ports?.[T.id] || [T.side, 0, 0]; return { ...T, own, m, w, cap: 0 }; }); // m = Marktstufe, w = Werft
   // hp -1 = freier Bauplatz, 0 = Ruine. home = zählt zum Überleben dieser Seite, slot = Hafen des Bauplatzes
   G.towers = TOWERS.map((o, i) => ({ id: -1 - i, o, x: o.x, y: o.y, side: o.slot ? G.ports.find(p => p.id === o.slot).own : o.side, home: o.side, slot: o.slot || null, port: o.port, grow: 0, max: o.slot ? WORKS.tower.hp : 620, hp: d?.towers?.[i] ?? (o.slot ? -1 : 620), tower: true, re: Math.random() * 2, hit: 0 }));
   if (d) { for (const s of d.ships) Object.assign(spawn(s.type, s.side, s.x, s.y), { hp: s.hp, a: s.a }); for (const s of sides()) G.out[s] = !alive(s); }
   // Auf gespiegelten Karten auch die Startplätze spiegeln
-  else for (const side of sides()) { const p = base(side), a = p.ang * DEG, c = Math.cos(a), n = Math.sin(a); ['brig', 'sloop'].forEach((t, i) => { const o = (i * 2 - 1) * (mode !== 'ffa' && side % 2 === 0 ? -1 : 1); spawn(t, side, p.dx + c * .6 - n * o, p.dy + n * .6 + c * o).a = a; }); }
+  else for (const side of sides()) { const p = base(side); if (!p) continue; const a = p.ang * DEG, c = Math.cos(a), n = Math.sin(a); ['brig', 'sloop'].forEach((t, i) => { const o = (i * 2 - 1) * (!lv && mode !== 'ffa' && side % 2 === 0 ? -1 : 1); spawn(t, side, p.dx + c * .6 - n * o, p.dy + n * .6 + c * o).a = a; }); }
+  if (lv) { for (const s of sides()) G.out[s] = !alive(s); if (!d && net !== 'guest') (lv.guards || []).forEach(([t, x, y, from = 0], i) => diff >= from && spawn(t, 2 + i % 2 * 2, x, y)); }
 }
-const saveGame = () => G && !G.over && !G.net ? { mode: G.mode, hoard: G.hoard, hoardDone: G.hoardDone, t: G.t, diff: G.diff, gold: G.gold, pts: G.pts, sunk: G.sunk, razed: G.razed, ports: Object.fromEntries(G.ports.map(p => [p.id, [p.own, p.m, p.w]])), towers: G.towers.map(t => t.hp), ships: G.ships.filter(s => s.hp > 0).map(({ type, side, x, y, a, hp }) => ({ type, side, x, y, a, hp })) } : null;
+const saveGame = () => G && !G.over && !G.net ? { mode: G.map, aim: G.aim, raidT: G.raidT, raidN: G.raidN, hoard: G.hoard, hoardDone: G.hoardDone, t: G.t, diff: G.diff, gold: G.gold, pts: G.pts, sunk: G.sunk, razed: G.razed, ports: Object.fromEntries(G.ports.map(p => [p.id, [p.own, p.m, p.w]])), towers: G.towers.map(t => t.hp), ships: G.ships.filter(s => s.hp > 0).map(({ type, side, x, y, a, hp }) => ({ type, side, x, y, a, hp })) } : null;
 const base = side => G.ports.find(p => p.side === side);
 const fleet = side => G.ships.filter(s => s.side === side && s.hp > 0);
 const income = side => G.out[side] ? 0 : G.ports.reduce((a, p) => a + (p.own === side ? 3 + WORKS.market.gold * p.m : 0), 0) * (G.bot[side] ? DIFF[G.diff].inc : 1);
@@ -48,8 +50,10 @@ function spawn(type, side, x, y) {
   const p = nearestSea(x, y), T = TYPES[type], s = { id: uid++, type, side, x: p.x, y: p.y, a: 0, v: 0, hp: T.hp, max: T.hp, re: Math.random() * 1.5, path: [], target: null, circ: Math.random() < .5 ? 1 : -1, repath: 0, calm: 9, hit: 0, sink: 0, ph: Math.random() * 6 };
   G.ships.push(s); return s;
 }
+// In der Kampagne sind nicht von Anfang an alle Schiffe und Ausbauten frei
+const allowed = (what, k) => !G.lv || G.lv[what].includes(k);
 function build(side, type) {
-  const T = TYPES[type]; if (!T.cost) return 'no'; if (G.out[side]) return 'out'; if (G.gold[side] < T.cost) return 'gold'; if (fleet(side).length + G.queue[side].length >= G.max) return 'full';
+  const T = TYPES[type]; if (!T.cost || !allowed('ships', type)) return 'no'; if (G.out[side]) return 'out'; if (G.gold[side] < T.cost) return 'gold'; if (fleet(side).length + G.queue[side].length >= G.max) return 'full';
   G.gold[side] -= T.cost; G.queue[side].push({ type, t: T.time, T: T.time }); return 'ok';
 }
 // Alle Türme eines Hafens: daheim die drei vom Start und zwei Bauplätze, sonst nur die Bauplätze
@@ -59,7 +63,7 @@ function level(p, what) { return what === 'market' ? p.m : what === 'yard' ? p.w
 const maxLevel = (p, what) => what === 'tower' ? portTowers(p).length : WORKS[what].cost.length;
 const price = (p, what) => { const n = level(p, what); return n >= maxLevel(p, what) ? undefined : WORKS[what].cost[what === 'tower' ? 0 : n]; };
 function upgrade(side, p, what) {
-  if (!p || p.own !== side || (p.side && G.out[side])) return 'no'; const cost = price(p, what); if (cost === undefined) return 'max'; if (G.gold[side] < cost) return 'gold';
+  if (!p || p.own !== side || (p.side && G.out[side]) || !allowed('works', what)) return 'no'; const cost = price(p, what); if (cost === undefined) return 'max'; if (G.gold[side] < cost) return 'gold';
   G.gold[side] -= cost; if (what === 'market') p.m++; else if (what === 'yard') p.w = 1; else { const t = portTowers(p).find(t => t.hp <= 0); t.side = side; t.hp = 40; t.grow = t.max - 40; t.re = 3; } return 'ok';
 }
 // Jeder gegen jeden: ab 60 % Restzeit werden die Türme morsch, am Ende halten sie nur ein Viertel
@@ -165,7 +169,8 @@ function tick(dt) {
   if (G.over) { stepFx(dt); return; }
   G.t -= dt; G.odd = !G.odd; const turn = a => G.odd ? a : [...a].reverse(); // Reihenfolge abwechseln, sonst ist der erste Platz im Vorteil
   if (decay() > 0 && !G.rot) { G.rot = true; tellAll('Die Türme werden morsch und fallen jetzt schneller', 'low'); }
-  if (!G.ships.some(s => !s.side && s.hp > 0) && (G.tradeT -= dt) <= 0) { G.tradeT = rnd(35, 55); sendTrader(); if (G.mode === 'ffa') sendTrader(); }
+  if (G.lv) { raids(dt); chase(dt); if (G.over) return; }
+  else if (!G.ships.some(s => !s.side && s.hp > 0) && (G.tradeT -= dt) <= 0) { G.tradeT = rnd(35, 55); sendTrader(); if (G.mode === 'ffa') sendTrader(); }
   for (const side of turn(sides())) {
     G.gold[side] += income(side) * dt; G.cool[side] = Math.max(0, G.cool[side] - dt); G.pts[side] += G.ports.filter(p => !p.side && p.own === side).length * dt;
     const q = G.queue[side][0]; if (q && (q.t -= dt * (base(side).w ? 1.7 : 1)) <= 0) { G.queue[side].shift(); const b = base(side), s = spawn(q.type, side, b.dx + rnd(-1, 1), b.dy + rnd(-1, 1)); tell(side, TYPES[q.type].name + ' ist vom Stapel gelaufen', 'bell'); if (side === 1) HOOK.born?.(s); }
@@ -187,12 +192,12 @@ function tick(dt) {
     if (w && w !== p.own && guarded(p)) p.cap = 0; // erst müssen die Türme fallen
     else if (w && w !== p.own) { if (p.by !== w) { p.by = w; p.cap = 0; } p.cap += dt / 5; if (p.cap >= 1) { const old = p.own; p.own = w; p.cap = 0; G.pts[w] += 25; for (const k of sides()) if (k === w) tell(k, p.name + ' gehört dir: +3 Gold pro Sekunde', 'bell'); else if (foes(k, w) && (G.P === 2 || k === old)) tell(k, 'Der Feind hat ' + p.name + ' erobert!', 'low'); } } else if (!w || w === p.own) p.cap = Math.max(0, p.cap - dt / 8);
   }
-  if (!G.hoardDone && ROUND - G.t >= HOARD_AT) showHoard();
+  if (!G.lv && !G.hoardDone && ROUND - G.t >= HOARD_AT) showHoard();
   if (G.hoard) digHoard(dt);
   if ((G.crateT -= dt) <= 0) { G.crateT = rnd(16, 28); if (G.crates.length < 3 + G.P) for (let i = 0; i < 30; i++) { const x = rnd(8, N - 8), y = rnd(8, N - 8); if (coast(x, y) < -2) { G.crates.push({ x, y, g: 60, t: 70 }); break; } } }
   for (const c of G.crates) c.t -= dt; G.crates = G.crates.filter(c => c.t > 0);
-  for (const s of turn(sides())) if (G.bot[s] && (G.ai[s] -= dt) <= 0) { G.ai[s] = 1.6; think(s); }
-  stepFx(dt);
+  for (const s of turn(sides())) if (G.bot[s] && (G.ai[s] -= dt) <= 0) { G.ai[s] = 1.6; if (base(s)) think(s); else plunder(s); }
+  stepFx(dt); if (G.lv) return;
   const left = teams().filter(t => sides().some(s => teamOf(s) === t && !G.out[s]));
   if (left.length < 2) finish(left[0] || 0, 'towers'); else if (G.t <= 0) { const r = teams().sort((a, b) => teamPts(b) - teamPts(a)); finish(teamPts(r[0]) > teamPts(r[1]) ? r[0] : 0, 'time'); }
 }
@@ -210,10 +215,35 @@ function stepFx(dt) {
   for (const w of G.wake) w.t += dt; G.wake = G.wake.filter(w => w.t < 1.9);
 }
 
+/* Kampagne */
+const raiders = () => G.ships.filter(s => s.hp > 0 && s.side && teamOf(s.side) === 2);
+// Überfälle nach Fahrplan: abwechselnd aus verschiedenen Richtungen, nie mehr als acht Schiffe zugleich
+function raids(dt) {
+  const R = G.lv.raids; if (!R || (G.raidT -= dt) > 0) return; G.raidT = R.every[G.diff];
+  const [x, y] = R.from[G.raidN % R.from.length], size = R.size[G.diff], n = Math.min(size[Math.min(G.raidN, size.length - 1)], 8 - raiders().length), side = 2 + G.raidN % 2 * 2; G.raidN++; if (n < 1) return;
+  for (let i = 0; i < n; i++) spawn(R.type, side, x + (i % 2) * 1.5, y + (i >> 1) * 1.5 - i % 2);
+  tellAll(n > 1 ? 'Die Schwarze Flotte greift an!' : 'Ein Pirat ist in Sicht!', 'low');
+}
+// Levelziel: Sind zu wenige Häfen in Teamhand, läuft die Zeit doppelt so schnell zurück
+function chase(dt) {
+  const A = G.lv.aim, a = G.aim; a.held = Math.min(A.ports, G.ports.filter(p => !p.side && p.own && teamOf(p.own) === 1).length);
+  a.t = a.held >= A.ports ? a.t + dt : Math.max(0, a.t - dt * 2);
+  if (a.t >= A.secs) finish(1, 'goal'); else if (sides().every(s => teamOf(s) !== 1 || G.out[s])) finish(2, 'fallen'); else if (G.t <= 0) finish(2, 'late');
+}
+// Schiffe ohne Heimathafen: kämpfen, was nah ist, sonst den nächsten Hafen der Spieler zurückholen
+function plunder(side) {
+  for (const s of fleet(side)) {
+    if (s.target && dist(s, s.target) > 11) s.target = null; if (s.target) continue;
+    const e = inRange(s, 6.5, q => !q.tower); if (e) { orderAttack([s], e); continue; } if (s.path.length) continue;
+    const at = p => ({ x: p.dx, y: p.dy }), p = G.ports.filter(p => !p.side && p.own && foes(p.own, side) && !guarded(p)).sort((a, b) => dist(s, at(a)) - dist(s, at(b)))[0];
+    if (p && dist(s, at(p)) > 2) orderMove([s], p.dx, p.dy);
+  }
+}
+
 /* Computergegner: kauft, erobert, verteidigt, greift gesammelt an */
 function think(side) {
   const me = fleet(side), foe = G.ships.filter(s => s.hp > 0 && s.side && foes(s.side, side)), D = DIFF[G.diff], home = base(side), dock = { x: home.dx, y: home.dy };
-  const has = t => me.filter(s => s.type === t).length, want = !has('sloop') ? 'sloop' : has('brig') <= has('frigate') ? 'brig' : 'frigate';
+  const has = t => me.filter(s => s.type === t).length, wish = !has('sloop') ? 'sloop' : has('brig') <= has('frigate') ? 'brig' : 'frigate', want = allowed('ships', wish) ? wish : G.lv.ships.at(-1);
   if (me.length + G.queue[side].length < G.max - (G.P > 2 ? 0 : 1)) build(side, want);
   if (me.length >= 3 && G.diff + Math.random() > .6) { // Häfen ausbauen, wenn genug Schiffe da sind
     const mine = G.ports.filter(p => p.own === side), p = mine[Math.random() * mine.length | 0], what = Math.random() < .6 ? 'market' : Math.random() < .7 ? 'tower' : 'yard'; if (p && Math.random() < .3) upgrade(side, p, what);
@@ -240,7 +270,7 @@ function think(side) {
   const pool = free.filter(s => !s.path.length || !s.goal);
   const late = G.t < 90 || decay() > .3;
   if (pool.length >= D.group || (late && pool.length)) {
-    const c = pool[0], towers = G.towers.filter(t => t.hp > 0 && foes(t.side, side)), t = [...foe.filter(f => dist(f, { x: base(f.side).dx, y: base(f.side).dy }) > 5 || pool.length > 3), ...(pool.length > 2 || late ? towers : [])].sort((a, b) => dist(a, c) - dist(b, c))[0];
+    const c = pool[0], towers = G.towers.filter(t => t.hp > 0 && foes(t.side, side)), t = [...foe.filter(f => !base(f.side) || dist(f, { x: base(f.side).dx, y: base(f.side).dy }) > 5 || pool.length > 3), ...(pool.length > 2 || late ? towers : [])].sort((a, b) => dist(a, c) - dist(b, c))[0];
     if (t) { pool.forEach(s => s.goal = null); orderAttack(pool, t); }
   }
   if (G.cool[side] <= 0 && G.diff) { const r = me.filter(s => inRange(s, RANGE)); if (r.length > 1 || (r.length && Math.random() < .2)) broadside(side, r); }
