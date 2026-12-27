@@ -87,14 +87,15 @@ const Net = (() => {
   function startRound(k = lobby) {
     lobby = k;
     round++; started = true; events = []; const nm = names(), human = new Set([1, ...[...members.values()].map(m => m.seat)]);
+    const fresh = MAPS[k].level && G?.lv !== MAPS[k].level || (MAPS[k].level && round === 1);
     begin(null, 'host', { kind: lobby, names: nm, bots: nm.map((_, i) => i).filter(i => i && !human.has(i)) });
-    HOOK.tell = (side, t, s) => { if (!G.bot[side]) event('m', side, t, s || 0); }; HOOK.shot = (s, e, n) => event('s', s.id, e.id, n); say(pair() && members.size ? 'Dein Freund ist da. Anker lichten!' : 'Anker lichten!');
+    HOOK.tell = (side, t, s) => { if (!G.bot[side]) event('m', side, t, s || 0); }; HOOK.shot = (s, e, n) => event('s', s.id, e.id, n); if (fresh && members.size) { G.wait = { ready: [], t: 0 }; openBrief(); } else say(pair() && members.size ? 'Dein Freund ist da. Anker lichten!' : 'Anker lichten!');
   }
   function event(...a) { events.push([++evNo, now, ...a]); }
   function snapshot() {
     events = events.filter(e => now - e[1] < (e[2] === 'm' ? 2.5 : 1.2)).slice(-40);
     const acks = Array(G.P + 1).fill(0); for (const m of members.values()) acks[m.seat] = m.ack; const guest = s => s !== 1 && !G.bot[s];
-    const S = { n: round, md: G.map, g: G.aim ? [G.aim.held, r2(G.aim.t), G.aim.foe, G.diff, G.aim.x ? pack(G.aim.x) : 0] : 0, b: ++beat, free: G.lv && !G.over ? seatsLeft().length : 0, nm: G.names, t: r2(G.t), y: sides().map(s => [Math.floor(G.gold[s]), r2(G.cool[s]), acks[s], Math.floor(G.pts[s]), G.sunk[s], G.razed[s], guest(s) ? G.queue[s].map(q => [KEYS.indexOf(q.type), r2(q.t)]) : 0]),
+    const S = { n: round, md: G.map, g: G.aim ? [G.aim.held, r2(G.aim.t), G.aim.foe, G.diff, G.aim.x ? pack(G.aim.x) : 0] : 0, b: ++beat, br: G.wait ? 1 : 0, free: G.lv && !G.over ? seatsLeft().length : 0, nm: G.names, t: r2(G.t), y: sides().map(s => [Math.floor(G.gold[s]), r2(G.cool[s]), acks[s], Math.floor(G.pts[s]), G.sunk[s], G.razed[s], guest(s) ? G.queue[s].map(q => [KEYS.indexOf(q.type), r2(q.t)]) : 0]),
       s: G.ships.map(s => [s.id, KEYS.indexOf(s.type), s.side, r2(s.x), r2(s.y), r2(s.a % 6.283185), r2(s.v), Math.ceil(s.hp), guest(s.side) ? (s.target ? s.target.id : s.path.length ? 'm' : 0) : 0]),
       w: G.towers.map(t => Math.ceil(t.hp)), o: G.ports.map(p => [p.own, p.by || 0, r2(p.cap), p.m, p.w]), x: G.crates.map(c => [r2(c.x), r2(c.y), Math.ceil(c.t)]), h: G.hoard ? [r2(G.hoard.x), G.hoard.r, r2(G.hoard.cap), G.hoard.by] : 0, e: events.map(([n, , ...a]) => [n, ...a]), f: G.over ? G.res : 0 };
     while (S.e.length && new Blob([JSON.stringify(S)]).size > 3600) S.e.splice(0, 4); return S; // der Raum erlaubt 4 KiB
@@ -118,7 +119,8 @@ const Net = (() => {
   }
   // Befehle der Gäste prüfen, bevor sie gelten
   function command(side, [k, a, b, c]) {
-    if (G.over) return; const ships = ids => Array.isArray(ids) ? fleet(side).filter(s => ids.includes(s.id)) : [];
+    if (k === 'r') { if (G.wait) G.wait.ready[side] = true; return; }
+    if (G.over || G.wait) return; const ships = ids => Array.isArray(ids) ? fleet(side).filter(s => ids.includes(s.id)) : [];
     if (k === 'm') { const s = ships(a); if (s.length) orderMove(s, Math.max(2, Math.min(N - 2, num(b))), Math.max(2, Math.min(N - 2, num(c)))); }
     else if (k === 'a') { const e = enemiesOf(side).find(e => e.id === b); if (e) orderAttack(ships(a), e); }
     else if (k === 'b' && KEYS[a]) build(side, KEYS[a]); else if (k === 'u') upgrade(side, G.ports[int(a, 0, G.ports.length - 1)], Object.keys(WORKS)[int(b, 0, 2)]); else if (k === 'f') broadside(side, fleet(side)); else if (k === 'q' && G.P === 2) finish(1, 'quit');
@@ -135,19 +137,19 @@ const Net = (() => {
       // Bei jedem gegen jeden behält jeder seine echte Farbe, damit man sich absprechen kann
       begin(null, 'guest', { kind: m.md, diff: Array.isArray(m.g) ? int(m.g[3], 0, 2) : undefined, names: tab(s => nm[sw(s)] || ''), look: tab(s => m.md === 'ffa' ? sw(s) : s) });
       G.ships = []; G.ports.forEach(p => { p.side = flip(p.side); p.own = flip(p.own); }); G.towers.forEach(t => { t.side = flip(t.side); t.home = flip(t.home); }); seen = 0; apply(m, true); pick(fleet(1).map(s => s.id)); const f = focus(); if (f) { cam.x = isoX(f.x, f.y); cam.y = isoY(f.x, f.y); }
-      say(m.md === 'ffa' ? 'Anker lichten! Deine Farbe ist ' + COLNAME[me] : 'Verbunden. Anker lichten!'); return;
+      if (m.br && G.lv) { G.wait = { ready: [], t: 0 }; openBrief(); return; } say(m.md === 'ffa' ? 'Anker lichten! Deine Farbe ist ' + COLNAME[me] : 'Verbunden. Anker lichten!'); return;
     }
     apply(m, false);
   }
   function apply(m, first) {
-    if (num(m.b) <= lastBeat) return; lastBeat = num(m.b); const my = m.y[me - 1]; cmds = cmds.filter(c => c[0] > my[2]); const free = !cmds.length;
+    if (num(m.b) <= lastBeat) return; lastBeat = num(m.b); if (!m.br && G.wait) launch(); const my = m.y[me - 1]; cmds = cmds.filter(c => c[0] > my[2]); const free = !cmds.length;
     G.t = num(m.t); if (G.aim && Array.isArray(m.g)) { G.aim.held = num(m.g[0]); G.aim.t = num(m.g[1]); G.aim.foe = num(m.g[2]); if (Array.isArray(m.g[4])) G.aim.x = nums(m.g[4]); } m.y.forEach((y, i) => { const s = flip(i + 1); G.gold[s] = num(y[0]); G.cool[s] = num(y[1]); G.pts[s] = num(y[3]); G.sunk[s] = num(y[4]); G.razed[s] = num(y[5]); });
     if (free && Array.isArray(my[6])) G.queue[1] = my[6].map(([i, t]) => ({ type: KEYS[i] || 'sloop', t: num(t), T: TYPES[KEYS[i] || 'sloop'].time }));
     if (Array.isArray(m.nm)) m.nm.forEach((v, i) => { if (i) G.names[flip(i)] = nick(v); });
     const ids = new Set(), fresh = [];
     for (const [id, ty, side, x, y, a, v, hp, o] of m.s) {
       ids.add(id); let s = G.ships.find(s => s.id === id);
-      if (!s) { const type = KEYS[ty]; if (!type || hp <= 0 || !(side >= (type === 'trader' ? 0 : 1) && side <= G.P || type === 'convoy')) continue; s = { id, type, side: flip(side), x: num(x), y: num(y), a: num(a), v: 0, hp, max: TYPES[type].hp, path: [], target: null, sink: 0, ph: Math.random() * 6 }; G.ships.push(s); fresh.push(s); }
+      if (!s) { const type = KEYS[ty]; if (!type || hp <= 0 || !(side >= (type === 'trader' ? 0 : 1) && side <= G.P || type === 'convoy')) continue; s = { id, type, side: flip(side), x: num(x), y: num(y), a: num(a), v: 0, hp, max: type === 'queen' && G.lv?.boss ? G.lv.boss[G.diff] : TYPES[type].hp, path: [], target: null, sink: 0, ph: Math.random() * 6 }; G.ships.push(s); fresh.push(s); }
       if (s.hp > 0 && hp <= 0) { HOOK.sound('boom', s); for (let i = 0; i < 8; i++) smoke(s.x + rnd(-.4, .4), s.y + rnd(-.4, .4), rnd(.1, .8), i % 2 ? 'smoke' : 'fire', rnd(.6, 1.4)); }
       s.tx = num(x); s.ty = num(y); s.ta = num(a); s.v = num(v); s.hp = num(hp); s.o = o;
     }
@@ -163,14 +165,19 @@ const Net = (() => {
     if (m.f && !ended) { ended = 1; G.over = true; HOOK.won(m.f[0] ? teamOf(flip(int(m.f[0], 1, G.P))) : 0, m.f[1]); }
   }
 
+  // Beide sind bereit: Auftrag schließen, das Level beginnt
+  function launch() { G.wait = null; if (mode === 'brief') show('play'); say('Anker lichten!'); }
+  // Gewartet wird nur auf Mitspieler, die noch da sind, und höchstens 45 Sekunden, nachdem der erste bereit war
+  function muster(dt) { const w = G.wait, open = sides().filter(s => !G.bot[s] && !w.ready[s]); if (w.ready.some(Boolean)) w.t += dt; if (!open.length || w.t > 45) launch(); }
+
   /* ---- je Bild ---- */
   function step(dt) {
     const t = performance.now(), old = role === 'g' ? t - heard : G.P === 2 ? t - [...members.values()][0]?.heard : 0, quiet = old > 3500 && mode !== 'end'; if ($('lost').hidden === quiet) { $('lost').hidden = !quiet; $('bRetry').hidden = !(role === 'g' && G.lv); }
     if (role === 'h') {
       if (G.P > 2 && !G.over) for (const m of members.values()) if (t - m.heard > GONE && !G.bot[m.seat] && !G.out[m.seat]) { G.bot[m.seat] = true; tellAll('Keine Verbindung zu ' + m.name + ', der Computer übernimmt'); }
-      if (!quiet || G.over) tick(dt); if ((sendT -= dt) <= 0) { sendT = G.P > 2 ? .125 : .1; link?.send(snapshot(), seatMap()); } return;
+      if (G.wait) muster(dt); else if (!quiet || G.over) tick(dt); if ((sendT -= dt) <= 0) { sendT = G.P > 2 ? .125 : .1; link?.send(snapshot(), seatMap()); } return;
     }
-    if (!quiet && !G.over) { G.t = Math.max(0, G.t - dt); const q = G.queue[1][0]; if (q) q.t = Math.max(0, q.t - dt * (base(1).w ? 1.7 : 1)); G.cool[1] = Math.max(0, G.cool[1] - dt); }
+    if (!quiet && !G.over && !G.wait) { G.t = Math.max(0, G.t - dt); const q = G.queue[1][0]; if (q) q.t = Math.max(0, q.t - dt * (base(1).w ? 1.7 : 1)); G.cool[1] = Math.max(0, G.cool[1] - dt); }
     const k = 1 - Math.exp(-dt * 9);
     for (const s of G.ships) { if (s.hp <= 0) { s.sink += dt; continue; } if (!quiet) { s.tx += Math.cos(s.ta) * s.v * dt; s.ty += Math.sin(s.ta) * s.v * dt; } const far = Math.hypot(s.tx - s.x, s.ty - s.y) > 4; s.x += (s.tx - s.x) * (far ? 1 : k); s.y += (s.ty - s.y) * (far ? 1 : k); s.a += angDiff(s.ta, s.a) * k; shipFx(s, dt); }
     for (const w of G.towers) if (w.hp === 0 && Math.random() < dt * 1.5) smoke(w.x, w.y, .3, 'smoke', 1.8);
@@ -180,14 +187,14 @@ const Net = (() => {
 
   /* ---- Befehle aus der Bedienung, egal wer rechnet ---- */
   function act(k, a, b) {
-    if (G.net !== 'guest') return k === 'm' ? orderMove(a, b.x, b.y) : k === 'a' ? orderAttack(a, b) : k === 'b' ? build(1, a) : k === 'u' ? upgrade(1, a, b) : k === 'f' ? broadside(1, fleet(1)) : null;
+    if (G.net !== 'guest') return k === 'm' ? orderMove(a, b.x, b.y) : k === 'a' ? orderAttack(a, b) : k === 'b' ? build(1, a) : k === 'u' ? upgrade(1, a, b) : k === 'f' ? broadside(1, fleet(1)) : k === 'r' ? G.wait && (G.wait.ready[1] = true) : null;
     if (cmds.length > 30) return 'cool'; // Verbindung hängt: nichts mehr anstauen
     if (k === 'm') { a.forEach(s => { s.target = null; s.path = [b]; }); cmd('m', a.map(s => s.id), r2(b.x), r2(b.y)); }
     else if (k === 'a') { a.forEach(s => { s.target = b; s.path = []; }); cmd('a', a.map(s => s.id), b.id); }
     else if (k === 'b') { const T = TYPES[a]; if (G.out[1]) return 'out'; if (G.gold[1] < T.cost) return 'gold'; if (fleet(1).length + G.queue[1].length >= G.max) return 'full'; G.gold[1] -= T.cost; G.queue[1].push({ type: a, t: T.time, T: T.time }); cmd('b', KEYS.indexOf(a)); return 'ok'; }
     else if (k === 'f') { if (G.cool[1] > 0) return 'cool'; if (!fleet(1).some(s => inRange(s, RANGE * 1.15))) return 'none'; G.cool[1] = 14; cmd('f'); return 'ok'; }
     else if (k === 'u') { const r = upgrade(1, a, b); if (r === 'ok') cmd('u', G.ports.indexOf(a), Object.keys(WORKS).indexOf(b)); return r; }
-    else if (k === 'q') cmd('q');
+    else if (k === 'q' || k === 'r') cmd(k);
   }
   function rematch(k) { if (role === 'h' && G.P > 2) { startRound(k); return; } if (role === 'g') askedAgain = round; else { again = round; if ([...members.values()].some(m => m.again === round)) startRound(); } }
 
