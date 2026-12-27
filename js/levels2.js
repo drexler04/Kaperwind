@@ -33,15 +33,15 @@ const CHAPTER2 = [
       { id: 'p0', side: 0, x: 14, y: 35, r: 5.6, ang: 10, name: 'Kap Linden' }, { id: 'p1', side: 0, x: 35, y: 14, r: 5.6, ang: 80, name: 'San Telmo' },
       { x: 17, y: 17, r: 4 }, { x: 32, y: 54, r: 2 }, { x: 54, y: 32, r: 2 }, { x: 62, y: 62, r: 4 }] } },
   { id: 'k13', name: 'Gefangenenbefreiung', story: 'Auf der Kerkerinsel sitzen eure Matrosen in Ketten. Das Tor auf der Rückseite wird nur dann nicht bewacht, wenn es vorne kracht.', goal: 'Befreit drei Gruppen Gefangene und bringt sie in einen eurer Häfen.', tip: 'Einer beschießt die Türme, der andere holt die Gefangenen am Tor ab. Bricht der Angriff ab, geht das Tor zu.', won: 'Alle Gefangenen sind frei.',
-    time: 660, ships: ['sloop', 'brig', 'frigate'], works: ['market', 'tower', 'yard'], aim: { kind: 'jail', need: 3, load: 6 }, fort: [800, 950, 950],
-    guards: [['sloop', 62, 66], ['sloop', 48, 38, 1], ['brig', 66, 62, 2]], raids: { first: 70, every: [80, 65, 62], from: [[72, 40], [40, 72]], size: [[1], [1, 2], [2, 2, 3]], types: ['sloop', 'sloop', 'brig'] },
+    time: 660, ships: ['sloop', 'brig', 'frigate'], works: ['market', 'tower', 'yard'], aim: { kind: 'jail', need: 3, load: 6 }, fort: [800, 950, 850],
+    guards: [['sloop', 62, 66], ['sloop', 48, 38, 1], ['brig', 66, 62, 2]], raids: { first: 70, every: [80, 65, 70], from: [[72, 40], [40, 72]], size: [[1], [1, 2], [2, 2, 3]], types: ['sloop', 'sloop', 'brig'] },
     map: { n: 78, seats: 4, mode: 'team', isles: [
       { id: 'b1', side: 1, x: 13, y: 34, r: 8, ang: 25, tow: [63, -15, 105] }, { id: 'b3', side: 3, x: 34, y: 13, r: 8, ang: 65, tow: [27, 105, -15] },
       { id: 'b2', side: 2, x: 53, y: 53, r: 8, ang: 45, tow: [225, 180, 270], name: 'Kerkerinsel' },
       { id: 'p0', side: 0, x: 28, y: 60, r: 5.6, ang: -20, name: 'Port Albrecht' }, { id: 'p1', side: 0, x: 60, y: 28, r: 5.6, ang: 110, name: 'Elsterhafen' },
       { x: 35, y: 35, r: 3 }, { x: 14, y: 14, r: 4 }, { x: 14, y: 66, r: 2.4 }, { x: 66, y: 14, r: 2.4 }] } },
   { id: 'k14', name: 'Wettlauf der Werften', story: 'Die Schwarze Flotte rüstet auf. Wer zuerst fünf Fregatten auf See hat, beherrscht das Meer.', goal: 'Habt zusammen fünf Fregatten auf See, bevor der Feind fünf hat.', tip: 'Märkte und Werften zahlen sich aus. Jede versenkte Fregatte wirft den Feind zurück.', won: 'Eure Fregatten beherrschen das Meer.', lost: { beaten: 'Die Schwarze Flotte hatte zuerst fünf Fregatten.' },
-    time: 600, ships: ['sloop', 'brig', 'frigate'], works: ['market', 'tower', 'yard'], aim: { kind: 'race', need: 5 }, purse: [.5, .66, .56], fort: [500, 620, 700],
+    time: 600, ships: ['sloop', 'brig', 'frigate'], works: ['market', 'tower', 'yard'], aim: { kind: 'race', need: 5 }, purse: [.5, .66, .47], fort: [500, 620, 700],
     map: { n: 78, seats: 4, mode: 'team', isles: [
       { id: 'b1', side: 1, x: 13, y: 34, r: 8, ang: 25, tow: [63, -15, 105] }, { id: 'b3', side: 3, x: 34, y: 13, r: 8, ang: 65, tow: [27, 105, -15] },
       { id: 'b2', side: 2, x: 44, y: 65, r: 7.4, ang: 225, tow: [263, 187, 305], name: 'Krähenhorst' }, { id: 'b4', side: 4, x: 65, y: 44, r: 7.4, ang: 225, tow: [187, 263, 145], name: 'Dohlenfels' },
@@ -70,7 +70,7 @@ const CHAPTER2 = [
       { id: 'p0', side: 0, x: 26, y: 56, r: 5.8, ang: -20, name: 'Port Albrecht' }, { id: 'p1', side: 0, x: 56, y: 26, r: 5.8, ang: 110, name: 'Santa Aurelia' },
       { x: 40, y: 40, r: 3 }, { x: 53, y: 48, r: 1.8 }, { x: 48, y: 53, r: 1.8 }, { x: 14, y: 14, r: 4 }, { x: 13, y: 65, r: 2.4 }, { x: 65, y: 13, r: 2.4 }] } },
   { id: 'k18', name: 'Die letzte Armada', story: 'Am Horizont stehen Segel, so weit das Auge reicht. Drei Flotten laufen gleichzeitig auf euch zu. Danach ist es vorbei, so oder so.', goal: 'Versenkt die drei Flaggschiffe der Armada.', tip: 'Solange ein Flaggschiff fährt, bekommt seine Flotte Nachschub. Schlagt eine Flotte nach der anderen.', won: 'Die letzte Armada liegt auf dem Grund. Das Meer ist frei.',
-    time: 780, ships: ['sloop', 'brig', 'frigate'], works: ['market', 'tower', 'yard'], aim: { kind: 'armada' }, armada: { first: 75, from: [[32, 74], [74, 32], [72, 72]], hp: [1000, 1300, 1500], size: [2, 3, 5], goals: ['b1', 'b3', 'p0'], every: [85, 75, 65] },
+    time: 780, ships: ['sloop', 'brig', 'frigate'], works: ['market', 'tower', 'yard'], aim: { kind: 'armada' }, armada: { first: 75, from: [[32, 74], [74, 32], [72, 72]], hp: [1000, 1300, 1500], size: [2, 3, 4], goals: ['b1', 'b3', 'p0'], every: [85, 75, 65] },
     map: { n: 82, seats: 4, mode: 'team', isles: [
       { id: 'b1', side: 1, x: 13, y: 40, r: 8, ang: 15, tow: [53, -25, 95] }, { id: 'b3', side: 3, x: 40, y: 13, r: 8, ang: 75, tow: [37, 115, -5] },
       { id: 'p0', side: 0, own: 1, x: 38, y: 38, r: 7, ang: 45, name: 'Königsbucht' }, { id: 'p1', side: 0, x: 16, y: 16, r: 5.6, ang: 45, name: 'Elsterhafen' }, { id: 'p2', side: 0, x: 20, y: 62, r: 5.6, ang: -30, name: 'Port Albrecht' }, { id: 'p3', side: 0, x: 62, y: 20, r: 5.6, ang: 120, name: 'Santa Aurelia' },
