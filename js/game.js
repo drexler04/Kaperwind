@@ -8,7 +8,10 @@ const TYPES = {
   frigate: { name: 'Fregatte', hp: 370, sp: 1.35, turn: 1.1, balls: 11, cost: 550, time: 9 },
   // Handelsschiff: gehört niemandem (Seite 0), schießt nicht, wer es versenkt, bekommt die Ladung
   trader: { name: 'Handelsschiff', hp: 220, sp: .95, turn: .9, balls: 0, cost: 0, time: 0 },
+  // Kampagne: eigenes Handelsschiff im Geleit. Es gehört Seite 5, die zum Team 1 zählt und von niemandem gelenkt wird
+  convoy: { name: 'Handelsschiff', hp: 300, sp: .95, turn: .9, balls: 0, cost: 0, time: 0 },
 };
+SHIPLOOK.convoy = SHIPLOOK.trader;
 // Ausbau der Häfen: Markt bringt Gold, Türme schützen, die Werft baut und repariert schneller
 const LOOT = 180;
 // Schatzinsel: einmal pro Runde nach HOARD_AT Sekunden. Wer dort HOARD_T Sekunden allein ankert, bekommt den Schatz
@@ -24,7 +27,7 @@ const tell = (side, text, snd) => { if (side === 1) { HOOK.say(text); if (snd) H
 const tellAll = (text, snd) => { for (let s = 1; s <= G.P; s++) tell(s, text, snd); };
 
 // Teams: im 2 gegen 2 spielen 1 und 3 gegen 2 und 4, sonst jeder für sich. Teamnummer = kleinste Seite darin
-const teamOf = s => G.mode === 'team' && s > 2 ? s - 2 : s, foes = (a, b) => teamOf(a) !== teamOf(b);
+const teamOf = s => s === 5 && G.lv ? 1 : G.mode === 'team' && s > 2 ? s - 2 : s, foes = (a, b) => teamOf(a) !== teamOf(b);
 const alive = side => G.towers.some(t => t.home === side && t.hp > 0), sides = () => Array.from({ length: G.P }, (_, i) => i + 1);
 const teams = () => [...new Set(sides().map(teamOf))], teamPts = t => Math.floor(sides().reduce((a, s) => a + (teamOf(s) === t ? G.pts[s] : 0), 0));
 
@@ -34,13 +37,13 @@ function newGame(diff = 1, d, net = null, opt = {}) {
   const map = d?.mode || opt.kind || 'duel', mode = MAPS[map].mode || map, lv = MAPS[map].level || null; loadMap(map); const P = MAPS[map].seats, all = f => [0, ...Array.from({ length: P }, (_, i) => f(i + 1))], bots = opt.bots || (net ? [] : all(s => s).slice(2));
   // map = Karte, mode = Regeln, lv = Kampagnenlevel. aim siehe chase()
   G = { net, map, mode, lv, len: lv?.time ?? ROUND, aim: lv ? { held: 0, t: 0, foe: 0, ...d?.aim } : null, route: d?.route ?? 0, raidT: d?.raidT ?? lv?.raids?.first ?? 0, raidN: d?.raidN ?? 0, P, max: P > 2 ? 6 : 8, t: d?.t ?? lv?.time ?? ROUND, diff, bot: all(s => bots.includes(s)), names: all(s => opt.names?.[s] || (bots.includes(s) && !(lv && s % 2 === 0) ? 'Computer' : '')), look: all(s => lv && s === 4 ? 2 : s), gold: d?.gold ?? all(s => bots.includes(s) ? DIFF[lv && s % 2 ? 1 : diff].gold : 200), pts: d?.pts ?? all(() => 0), sunk: d?.sunk ?? all(() => 0), razed: d?.razed ?? all(() => 0), out: all(() => false), queue: all(() => []), cool: all(() => 0), ai: all(() => Math.random() * 1.6), whim: Array.from({ length: 25 }, () => Math.random() * 3), ships: [], balls: [], fx: [], crates: [], wake: [], over: false, hoard: d?.hoard ? { ...d.hoard } : null, hoardDone: !!d?.hoardDone, crateT: 8, tradeT: d?.tradeT ?? lv?.trade?.first ?? 25, moved: !!d };
-  G.ports = Object.values(TOWNS).map(T => { const [own, m, w] = d?.ports?.[T.id] || [T.side, 0, 0]; return { ...T, own, m, w, cap: 0 }; }); // m = Marktstufe, w = Werft
+  G.ports = Object.values(TOWNS).map(T => { const [own, m, w] = d?.ports?.[T.id] || [T.own ?? T.side, 0, 0]; return { ...T, own, m, w, cap: 0 }; }); // m = Marktstufe, w = Werft
   // hp -1 = freier Bauplatz, 0 = Ruine. home = zählt zum Überleben dieser Seite, slot = Hafen des Bauplatzes
-  G.towers = TOWERS.map((o, i) => ({ id: -1 - i, o, x: o.x, y: o.y, side: o.slot ? G.ports.find(p => p.id === o.slot).own : o.side, home: o.side, slot: o.slot || null, port: o.port, grow: 0, max: o.slot ? WORKS.tower.hp : lv && o.side % 2 === 0 ? lv.fort[diff] : 620, hp: d?.towers?.[i] ?? (o.slot ? -1 : lv && o.side % 2 === 0 ? lv.fort[diff] : 620), tower: true, re: Math.random() * 2, hit: 0 }));
+  G.towers = TOWERS.map((o, i) => ({ id: -1 - i, o, x: o.x, y: o.y, side: o.slot ? G.ports.find(p => p.id === o.slot).own : o.side, home: o.side, slot: o.slot || null, port: o.port, grow: 0, max: o.slot ? WORKS.tower.hp : lv && o.side % 2 === 0 ? lv.fort[diff] : 620, hp: d?.towers?.[i] ?? (o.slot ? (TOWNS[o.slot].own ? WORKS.tower.hp : -1) : lv && o.side % 2 === 0 ? lv.fort[diff] : 620), tower: true, re: Math.random() * 2, hit: 0 }));
   if (d) { for (const s of d.ships) Object.assign(spawn(s.type, s.side, s.x, s.y), { hp: s.hp, a: s.a }); for (const s of sides()) G.out[s] = !alive(s); }
   // Auf gespiegelten Karten auch die Startplätze spiegeln
   else for (const side of sides()) { const p = base(side); if (!p) continue; const a = p.ang * DEG, c = Math.cos(a), n = Math.sin(a); ['brig', 'sloop'].forEach((t, i) => { const o = (i * 2 - 1) * (!lv && mode !== 'ffa' && side % 2 === 0 ? -1 : 1); spawn(t, side, p.dx + c * .6 - n * o, p.dy + n * .6 + c * o).a = a; }); }
-  if (lv) { for (const s of sides()) G.out[s] = !alive(s); if (!d && net !== 'guest') (lv.guards || []).forEach(([t, x, y, from = 0], i) => diff >= from && spawn(t, 2 + i % 2 * 2, x, y)); }
+  if (lv) { G.look[5] = 0; G.bot[5] = true; if (!d) G.raidT = lv.raids?.first ?? lv.waves?.first ?? 0; for (const s of sides()) G.out[s] = !alive(s); if (!d && net !== 'guest') (lv.guards || []).forEach(([t, x, y, from = 0], i) => diff >= from && spawn(t, 2 + i % 2 * 2, x, y)); }
 }
 const saveGame = () => G && !G.over && !G.net ? { mode: G.map, aim: G.aim, route: G.route, tradeT: G.tradeT, raidT: G.raidT, raidN: G.raidN, hoard: G.hoard, hoardDone: G.hoardDone, t: G.t, diff: G.diff, gold: G.gold, pts: G.pts, sunk: G.sunk, razed: G.razed, ports: Object.fromEntries(G.ports.map(p => [p.id, [p.own, p.m, p.w]])), towers: G.towers.map(t => t.hp), ships: G.ships.filter(s => s.hp > 0).map(({ type, side, x, y, a, hp }) => ({ type, side, x, y, a, hp })) } : null;
 const base = side => G.ports.find(p => p.side === side);
@@ -123,12 +126,13 @@ function broadside(side, ships) {
 // Kugeln reißen Mauern etwas schneller ein als Schiffsrümpfe
 function damage(e, dmg, by) {
   if (e.hp <= 0) return; if (e.tower) dmg *= 1.3 * (1 + 4 * decay()); e.hp -= dmg; e.hit = .25; e.calm = 0;
-  if (e.hp > 0) { if (!e.tower && e.side && !e.target && !e.path.length) { const f = inRange(e, RANGE * 1.3); if (f) e.target = f; } return; }
+  if (e.hp > 0) { if (!e.tower && e.side && e.type !== 'convoy' && !e.target && !e.path.length) { const f = inRange(e, RANGE * 1.3); if (f) e.target = f; } return; }
   e.hp = 0; e.grow = 0;
   if (!e.tower && !e.side) { // Handelsschiff gekapert
     if (G.aim) G.aim[teamOf(by) === 1 ? 'held' : 'foe']++; G.sunk[by]++; G.pts[by] += 50; G.gold[by] += LOOT; HOOK.sound('boom', e, 1); for (let i = 0; i < 8; i++) smoke(e.x + rnd(-.4, .4), e.y + rnd(-.4, .4), rnd(.1, .8), i % 2 ? 'smoke' : 'fire', rnd(.6, 1.4));
     for (const s of sides()) if (s === by) tell(s, 'Handelsschiff gekapert! +' + LOOT + ' Gold', 'coin'); else if (foes(s, by)) tell(s, 'Der Feind hat das Handelsschiff gekapert'); return;
   }
+  if (e.type === 'convoy') { G.aim.foe++; HOOK.sound('boom', e, 1); for (let i = 0; i < 8; i++) smoke(e.x + rnd(-.4, .4), e.y + rnd(-.4, .4), rnd(.1, .8), i % 2 ? 'smoke' : 'fire', rnd(.6, 1.4)); tellAll('Ein Handelsschiff aus dem Geleit ist verloren!', 'low'); return; }
   if (e.tower) { G.pts[by] += e.slot ? 75 : 150; for (let i = 0; i < 14; i++) smoke(e.x + rnd(-.5, .5), e.y + rnd(-.5, .5), rnd(0, 1.1), i % 3 ? 'smoke' : 'fire', rnd(.8, 2)); HOOK.sound('boom', e, 1.4); G.razed[by]++; if (!e.home || alive(e.home)) { tell(by, 'Ein Turm von ' + (e.slot ? G.ports.find(p => p.id === e.slot) : base(e.side)).name + ' ist gefallen!'); tell(e.side, 'Der Feind hat einen deiner Türme zerstört!'); } else fall(e.side); }
   else { G.sunk[by]++; const c = TYPES[e.type].cost; G.pts[by] += Math.round(c / 3); G.gold[by] += Math.round(c * .35); G.crates.push({ x: e.x, y: e.y, g: 50, t: 40 }); HOOK.sound('boom', e, 1); for (let i = 0; i < 8; i++) smoke(e.x + rnd(-.4, .4), e.y + rnd(-.4, .4), rnd(.1, .8), i % 2 ? 'smoke' : 'fire', rnd(.6, 1.4)); tell(by, TYPES[e.type].name + ' versenkt! +' + Math.round(c * .35) + ' Gold'); tell(e.side, 'Deine ' + TYPES[e.type].name + ' ist gesunken'); }
 }
@@ -181,13 +185,14 @@ function tick(dt) {
   for (const s of turn(G.ships)) {
     if (s.hp <= 0) { s.sink += dt; continue; } const T = TYPES[s.type];
     if (!s.side) { sail(s); if (s.hp <= 0) continue; }
+    if (s.type === 'convoy') { s.goal ||= nearestSea(...G.lv.convoy.to); if (dist(s, s.goal) < 3) { s.hp = 0; s.sink = 9; G.aim.held++; tellAll('Ein Handelsschiff ist in Sicherheit!', 'bell'); continue; } if ((s.stall = (s.stall || 0) - dt) <= 0) { s.stall = 3; if (!s.path.length || (s.was && dist(s, s.was) < .8)) s.path = findPath(s, s.goal); s.was = { x: s.x, y: s.y }; } }
     moveShip(s, dt); s.calm += dt; s.hit = Math.max(0, s.hit - dt); s.re -= dt;
-    if (s.side && s.re <= 0) { const beam = e => Math.abs(Math.sin(Math.atan2(e.y - s.y, e.x - s.x) - s.a)) > ARC; let e = s.target && dist(s, s.target) < RANGE && beam(s.target) ? s.target : inRange(s, RANGE, beam); if (e) { shoot(s, e, T.balls); s.re = 3.5 + Math.random() * .5; } }
+    if (s.side && T.balls && s.re <= 0) { const beam = e => Math.abs(Math.sin(Math.atan2(e.y - s.y, e.x - s.x) - s.a)) > ARC; let e = s.target && dist(s, s.target) < RANGE && beam(s.target) ? s.target : inRange(s, RANGE, beam); if (e) { shoot(s, e, T.balls); s.re = 3.5 + Math.random() * .5; } }
     shipFx(s, dt);
     if (s.side && s.calm > 3) for (const p of G.ports) if (p.own && !foes(p.own, s.side) && !(p.side && G.out[p.side]) && dist(s, { x: p.dx, y: p.dy }) < 4) s.hp = Math.min(s.max, s.hp + dt * (p.side ? 11 : 6) * (p.w ? 2 : 1));
-    if (s.side) for (const c of G.crates) if (dist(s, c) < .9) { c.t = 0; G.gold[s.side] += c.g; tell(s.side, 'Treibgut geborgen: +' + c.g + ' Gold', 'coin'); }
+    if (s.side && T.balls) for (const c of G.crates) if (dist(s, c) < .9) { c.t = 0; G.gold[s.side] += c.g; tell(s.side, 'Treibgut geborgen: +' + c.g + ' Gold', 'coin'); }
   }
-  for (let i = 0; i < G.ships.length; i++) for (let j = i + 1; j < G.ships.length; j++) { const a = G.ships[i], b = G.ships[j], d = dist(a, b); if (d < 1.15 && a.hp > 0 && b.hp > 0) { const k = (1.15 - d) * dt * 1.8, u = d ? (a.x - b.x) / d : 1, v = d ? (a.y - b.y) / d : 0; if (sailable(a.x + u * k, a.y + v * k)) { a.x += u * k; a.y += v * k; } if (sailable(b.x - u * k, b.y - v * k)) { b.x -= u * k; b.y -= v * k; } } }
+  for (let i = 0; i < G.ships.length; i++) for (let j = i + 1; j < G.ships.length; j++) { const a = G.ships[i], b = G.ships[j], d = dist(a, b); if (d < 1.15 && a.type !== 'convoy' && b.type !== 'convoy' && a.hp > 0 && b.hp > 0) { const k = (1.15 - d) * dt * 1.8, u = d ? (a.x - b.x) / d : 1, v = d ? (a.y - b.y) / d : 0; if (sailable(a.x + u * k, a.y + v * k)) { a.x += u * k; a.y += v * k; } if (sailable(b.x - u * k, b.y - v * k)) { b.x -= u * k; b.y -= v * k; } } }
   G.ships = G.ships.filter(s => s.sink < 3);
   for (const t of turn(G.towers)) { t.hit = Math.max(0, t.hit - dt); if (t.hp <= 0) { if (t.hp === 0 && Math.random() < dt * 1.5) smoke(t.x, t.y, .3, 'smoke', 1.8); continue; } if (t.grow > 0) { const g = Math.min(t.grow, dt * 36); t.grow -= g; t.hp += g; if (t.grow > 0) continue; } t.re -= dt; if (t.re <= 0) { const e = inRange(t, TRANGE, q => q.side); if (e && !e.tower) { shoot(t, e, 4); t.re = 3.6; } else t.re = .4; } }
   for (const p of G.ports) {
@@ -236,6 +241,15 @@ function chase(dt) {
   } else if (A.kind === 'loot') {
     if ((G.tradeT -= dt) <= 0) { G.tradeT = G.lv.trade.every; const R = G.lv.trade.routes, [from, to] = R[G.route++ % R.length]; spawn('trader', 0, ...from).goal = nearestSea(...to); tellAll('Ein Handelsschiff ist in Sicht!', 'bell'); }
     won = a.held >= A.need; if (!won && a.foe >= A.need) { finish(2, 'beaten'); return; }
+  } else if (A.kind === 'convoy') { // route zählt die Abfahrten
+    const C = G.lv.convoy; if (G.route < C.at.length && G.len - G.t >= C.at[G.route]) { G.route++; spawn('convoy', 5, ...C.from).a = .785; tellAll('Handelsschiff ' + G.route + ' von ' + C.at.length + ' läuft aus. Gebt ihm Geleit!', 'bell'); }
+    won = a.held >= A.need; a.t = G.route < C.at.length ? Math.max(0, C.at[G.route] - (G.len - G.t)) : 0; if (!won && a.foe > C.at.length - A.need) { finish(2, 'sunk'); return; }
+  } else if (A.kind === 'waves') { // held = Nummer der Welle, t = Sekunden bis zur nächsten, foe = Feinde auf See
+    const W = G.lv.waves, size = W.size[G.diff], left = raiders().length; if (a.held < size.length) {
+      if (a.held && !left && G.raidT > W.gap) { G.raidT = W.gap; tellAll('Welle ' + a.held + ' ist abgewehrt! Repariert und baut', 'bell'); }
+      if ((G.raidT -= dt) <= 0) { G.raidT = W.max; const n = size[a.held++]; for (let i = 0; i < n; i++) { const [x, y] = W.from[i % 2], k = i >> 1; spawn(a.held > 3 && i % 5 === 4 ? 'frigate' : a.held > 1 && i % 3 === 2 ? 'brig' : 'sloop', 2 + i % 2 * 2, x - k % 3 * 1.4, y - k % 3 * 1.4 + (k / 3 | 0) * 1.5); } tellAll('Welle ' + a.held + ' greift von zwei Seiten an!', 'low'); }
+    }
+    a.t = G.raidT; a.foe = raiders().length; won = (a.held >= size.length && !a.foe) || G.t <= 0; const own = G.ports.find(p => p.id === G.lv.town).own; if (!own || teamOf(own) !== 1) { finish(2, 'taken'); return; }
   } else {
     const down = [2, 4].filter(s => !alive(s)); a.held = down.length; won = down.length > 1;
     if (down.length === 1 && a.t <= 0) { a.t = A.secs[G.diff]; tellAll(base(down[0]).name + ' ist gefallen! Jetzt schnell die andere', 'bell'); }
@@ -247,7 +261,8 @@ function chase(dt) {
 function plunder(side) {
   for (const s of fleet(side)) {
     if (s.target?.side && dist(s, s.target) > 11) s.target = null; if (s.target) continue;
-    const e = inRange(s, 6.5, q => !q.tower); if (e) { orderAttack([s], e); continue; } const prey = G.lv.trade && G.ships.filter(q => !q.side && q.hp > 0).sort((a, b) => dist(s, a) - dist(s, b))[0]; if (prey) { orderAttack([s], prey); continue; } if (s.path.length) continue;
+    const e = inRange(s, 6.5, q => !q.tower); if (e) { orderAttack([s], e); continue; } const prey = (G.lv.trade || G.lv.convoy) && G.ships.filter(q => (!q.side || q.side === 5) && q.hp > 0).sort((a, b) => dist(s, a) - dist(s, b))[0]; if (prey) { orderAttack([s], prey); continue; } if (s.path.length) continue;
+    if (G.lv.town) { const p = G.ports.find(p => p.id === G.lv.town), t = portTowers(p).filter(t => t.hp > 0).sort((a, b) => dist(s, a) - dist(s, b))[0]; if (t) orderAttack([s], t); else if (dist(s, { x: p.dx, y: p.dy }) > 2) orderMove([s], p.dx, p.dy); continue; }
     const at = p => ({ x: p.dx, y: p.dy }), p = G.ports.filter(p => !p.side && p.own && foes(p.own, side) && !guarded(p)).sort((a, b) => dist(s, at(a)) - dist(s, at(b)))[0];
     if (p && dist(s, at(p)) > 2) orderMove([s], p.dx, p.dy);
   }
@@ -271,6 +286,9 @@ function think(side) {
     if (!s.target) free.push(s);
   }
   if (threat) { free.filter(s => dist(s, dock) < 24).forEach(s => orderAttack([s], threat)); return; }
+  // Kampagne: Geleit und Hafenstadt schützen, ein Schiff bleibt für freie Häfen übrig
+  const port = G.lv?.town && G.ports.find(p => p.id === G.lv.town), ward = port ? { x: port.dx, y: port.dy } : G.lv?.convoy && G.ships.find(s => s.type === 'convoy' && s.hp > 0);
+  if (ward) { const e = foe.filter(f => dist(f, ward) < 13).sort((a, b) => dist(a, ward) - dist(b, ward))[0]; free.splice(e ? 0 : 1).forEach(s => { if (e) orderAttack([s], e); else if (dist(s, ward) > 4 && (!port || !s.path.length)) orderMove([s], ward.x + rnd(-2, 2), ward.y + rnd(-2, 2)); }); }
   const hoard = G.hoard; // Schatzinsel: bis zu drei Schiffe fahren hin und bleiben
   if (hoard) free.slice().sort((a, b) => dist(a, hoard) - dist(b, hoard)).slice(0, 3).forEach(s => { s.goal = 'hoard'; if (dist(s, hoard) >= hoard.r * .8 && !s.path.length) orderMove([s], hoard.x, hoard.y); free.splice(free.indexOf(s), 1); });
   const prize = G.ships.find(s => !s.side && s.hp > 0); // Handelsschiff: bis zu zwei nahe Schiffe jagen es
