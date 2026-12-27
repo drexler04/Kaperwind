@@ -148,7 +148,7 @@ function smoke(x, y, z, k, life) { if (G.fx.length < 220) G.fx.push({ x, y, z, k
 /* Bewegung */
 function steer(s, a, want, dt) {
   const T = TYPES[s.type], d = angDiff(a, s.a), m = T.turn * dt; s.a += Math.max(-m, Math.min(m, d));
-  const v = want * T.sp * (Math.abs(d) > 1.1 ? .4 : Math.abs(d) > .5 ? .75 : 1); s.v += Math.max(-2.5 * dt, Math.min(1.6 * dt, v - s.v));
+  const v = want * T.sp * (s.limp || 1) * (Math.abs(d) > 1.1 ? .4 : Math.abs(d) > .5 ? .75 : 1); s.v += Math.max(-2.5 * dt, Math.min(1.6 * dt, v - s.v));
   const nx = s.x + Math.cos(s.a) * s.v * dt, ny = s.y + Math.sin(s.a) * s.v * dt;
   if (sailable(nx, ny)) { s.x = nx; s.y = ny; s.stuck = 0; return true; }
   const along = sailable(nx, s.y), across = sailable(s.x, ny); if (along && (!across || Math.random() < .5)) s.x = nx; else if (across) s.y = ny;
@@ -170,7 +170,7 @@ function moveShip(s, dt) {
 
 function shipFx(s, dt) { // Kielwasser und Rauch
   if (s.v > .5 && (s.wk = (s.wk || 0) - dt) <= 0) { s.wk = .11; const L = SHIPLOOK[s.type].L * .4; G.wake.push({ x: s.x - Math.cos(s.a) * L, y: s.y - Math.sin(s.a) * L, t: 0, a: s.a }); }
-  if (s.hp < s.max * .4 && Math.random() < dt * 5) smoke(s.x, s.y, .4, s.hp < s.max * .2 && Math.random() < .5 ? 'fire' : 'smoke', 1.2);
+  if ((s.hp < s.max * .4 || s.type === 'brander') && Math.random() < dt * (s.type === 'brander' ? 12 : 5)) smoke(s.x, s.y, .4, (s.hp < s.max * .2 || s.type === 'brander') && Math.random() < .5 ? 'fire' : 'smoke', 1.2);
 }
 function tick(dt) {
   if (G.over) { stepFx(dt); return; }
@@ -234,6 +234,7 @@ function raids(dt) {
 }
 // Levelziel. aim: held = Häfen, Beute oder gefallene Festungen des Teams, foe = Beute des Gegners, t = Sekunden
 function chase(dt) {
+  if (G.lv.rule) { ruleTick(dt); return; } // Kapitel 2, siehe rules2.js
   const A = G.lv.aim, a = G.aim; let won = false;
   if (A.kind === 'hold') { // Sind zu wenige Häfen in Teamhand, läuft die Zeit doppelt so schnell zurück
     a.held = Math.min(A.ports, G.ports.filter(p => !p.side && p.own && teamOf(p.own) === 1).length);

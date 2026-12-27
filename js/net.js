@@ -6,6 +6,7 @@ const Net = (() => {
   const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', KEYS = Object.keys(TYPES), GONE = 20000;
   const inArtifact = () => !!window.claude?.use || /(^|\.)claude(usercontent)?\.(ai|com)$/.test(location.hostname);
   const r2 = v => Math.round(v * 100) / 100, num = v => typeof v === 'number' && isFinite(v) ? v : 0, int = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(num(v))));
+  const pack = v => Array.isArray(v) ? v.map(pack) : r2(v), nums = v => Array.isArray(v) ? v.slice(0, 20).map(nums) : num(v); // Zusatzwerte der Levelregeln
   const nick = s => String(s ?? '').replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 12), myName = () => nick($('nick').value) || 'Kapitän';
   const err = t => { $('fErr').textContent = t; };
   let link = null, role = null, code = '', heard = 0, started = false, sendT = 0, beat = 0, attempt = 0, round = 0, sent = 0, events = [], evNo = 0;
@@ -93,7 +94,7 @@ const Net = (() => {
   function snapshot() {
     events = events.filter(e => now - e[1] < (e[2] === 'm' ? 2.5 : 1.2)).slice(-40);
     const acks = Array(G.P + 1).fill(0); for (const m of members.values()) acks[m.seat] = m.ack; const guest = s => s !== 1 && !G.bot[s];
-    const S = { n: round, md: G.map, g: G.aim ? [G.aim.held, r2(G.aim.t), G.aim.foe, G.diff] : 0, b: ++beat, free: G.lv && !G.over ? seatsLeft().length : 0, nm: G.names, t: r2(G.t), y: sides().map(s => [Math.floor(G.gold[s]), r2(G.cool[s]), acks[s], Math.floor(G.pts[s]), G.sunk[s], G.razed[s], guest(s) ? G.queue[s].map(q => [KEYS.indexOf(q.type), r2(q.t)]) : 0]),
+    const S = { n: round, md: G.map, g: G.aim ? [G.aim.held, r2(G.aim.t), G.aim.foe, G.diff, G.aim.x ? pack(G.aim.x) : 0] : 0, b: ++beat, free: G.lv && !G.over ? seatsLeft().length : 0, nm: G.names, t: r2(G.t), y: sides().map(s => [Math.floor(G.gold[s]), r2(G.cool[s]), acks[s], Math.floor(G.pts[s]), G.sunk[s], G.razed[s], guest(s) ? G.queue[s].map(q => [KEYS.indexOf(q.type), r2(q.t)]) : 0]),
       s: G.ships.map(s => [s.id, KEYS.indexOf(s.type), s.side, r2(s.x), r2(s.y), r2(s.a % 6.283185), r2(s.v), Math.ceil(s.hp), guest(s.side) ? (s.target ? s.target.id : s.path.length ? 'm' : 0) : 0]),
       w: G.towers.map(t => Math.ceil(t.hp)), o: G.ports.map(p => [p.own, p.by || 0, r2(p.cap), p.m, p.w]), x: G.crates.map(c => [r2(c.x), r2(c.y), Math.ceil(c.t)]), h: G.hoard ? [r2(G.hoard.x), G.hoard.r, r2(G.hoard.cap), G.hoard.by] : 0, e: events.map(([n, , ...a]) => [n, ...a]), f: G.over ? G.res : 0 };
     while (S.e.length && new Blob([JSON.stringify(S)]).size > 3600) S.e.splice(0, 4); return S; // der Raum erlaubt 4 KiB
@@ -140,7 +141,7 @@ const Net = (() => {
   }
   function apply(m, first) {
     if (num(m.b) <= lastBeat) return; lastBeat = num(m.b); const my = m.y[me - 1]; cmds = cmds.filter(c => c[0] > my[2]); const free = !cmds.length;
-    G.t = num(m.t); if (G.aim && Array.isArray(m.g)) { G.aim.held = num(m.g[0]); G.aim.t = num(m.g[1]); G.aim.foe = num(m.g[2]); } m.y.forEach((y, i) => { const s = flip(i + 1); G.gold[s] = num(y[0]); G.cool[s] = num(y[1]); G.pts[s] = num(y[3]); G.sunk[s] = num(y[4]); G.razed[s] = num(y[5]); });
+    G.t = num(m.t); if (G.aim && Array.isArray(m.g)) { G.aim.held = num(m.g[0]); G.aim.t = num(m.g[1]); G.aim.foe = num(m.g[2]); if (Array.isArray(m.g[4])) G.aim.x = nums(m.g[4]); } m.y.forEach((y, i) => { const s = flip(i + 1); G.gold[s] = num(y[0]); G.cool[s] = num(y[1]); G.pts[s] = num(y[3]); G.sunk[s] = num(y[4]); G.razed[s] = num(y[5]); });
     if (free && Array.isArray(my[6])) G.queue[1] = my[6].map(([i, t]) => ({ type: KEYS[i] || 'sloop', t: num(t), T: TYPES[KEYS[i] || 'sloop'].time }));
     if (Array.isArray(m.nm)) m.nm.forEach((v, i) => { if (i) G.names[flip(i)] = nick(v); });
     const ids = new Set(), fresh = [];

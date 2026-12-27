@@ -7,6 +7,7 @@ Reines HTML, CSS und JavaScript ohne Build-Schritt. Zum Ausprobieren den Ordner 
 - `js/gfx.js`: 3D-Modelle, die zu isometrischen Sprites gerendert werden
 - `js/world.js`: Inseln, Boden, Wegfindung
 - `js/levels.js`: Levels der Kampagne (Karte, Ziel, Überfälle)
+- `js/levels2.js`, `js/rules2.js`, `js/ui2.js`: Kapitel 2 der Kampagne (Level 9 bis 18), Karten, Regeln und Anzeige
 - `js/game.js`: Spielregeln und Computergegner
 - `js/net.js`: Mehrspieler (WebRTC über [PeerJS](https://peerjs.com), MIT-Lizenz)
 - `js/ui.js`: Darstellung, Touch-Steuerung, Ton
