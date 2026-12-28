@@ -68,7 +68,7 @@ function drawDyn({ s, c, h }, L, T) {
   if (h) { const p = buildSprite('hoard'), x = isoX(h.x, h.y) - L, y = isoY(h.x, h.y) - T; wx.strokeStyle = '#ffd868'; wx.lineWidth = 2; wx.setLineDash([7, 6]); wx.beginPath(); wx.ellipse(x, y, h.r * 45, h.r * 22.5, 0, 0, 7); wx.stroke(); wx.setLineDash([]); wx.drawImage(p.c, Math.round(x - p.ox), Math.round(y - p.oy)); return; }
   if (c) { const p = buildSprite('crate'); if (c.t < 5 && Math.sin(now * 12) < 0) return; wx.drawImage(p.c, Math.round(isoX(c.x, c.y) - L - p.ox), Math.round(isoY(c.x, c.y) - T - p.oy + Math.sin(now * 2 + c.x) * 1.5)); return; }
   const p = shipSprite(s.type, LIV[G.look[s.side]], s.a), x = Math.round(isoX(s.x, s.y) - L - p.ox), y = Math.round(isoY(s.x, s.y) - T - p.oy + (calm ? 0 : Math.sin(now * 1.8 + s.ph)));
-  if (s.hp <= 0) { const q = s.sink / 3, h = Math.max(0, Math.round((p.oy + 12) * (1 - q))); wx.globalAlpha = 1 - q * q; if (h > 0) wx.drawImage(p.c, 0, 0, 168, h, x, y + p.oy + 12 - h, 168, h); wx.globalAlpha = 1; return; }
+  if (s.hp <= 0) { const q = s.sink / 3, h = Math.max(0, Math.round((p.oy + 12) * (1 - q))); wx.globalAlpha = 1 - q * q; if (h > 0) wx.drawImage(p.c, 0, 0, p.c.width, Math.min(h, p.c.height), x, y + p.oy + 12 - h, p.c.width, Math.min(h, p.c.height)); wx.globalAlpha = 1; return; }
   wx.drawImage(p.c, x, y);
 }
 
@@ -150,7 +150,7 @@ function drawAim() {
   else { const up = [2, 4].filter(alive); text = up.length === 1 && a.t > 0 ? base(up[0]).name + ' zerstören: noch ' + left + ' s' : 'Festungen zerstört: ' + (2 - up.length) + ' von 2'; const T = G.towers.filter(t => t.home && foe(t.home) && !t.slot); q = 1 - T.reduce((n, t) => n + Math.max(0, t.hp), 0) / T.reduce((n, t) => n + t.max, 0); }
   $('aimT').textContent = text; $('aimP').style.width = Math.max(0, Math.min(100, q * 100)) + '%';
 }
-function shipIcon(c, type) { const p = shipSprite(type, LIV[G ? G.look[1] : 1], .15), g = c.getContext('2d'), k = type === 'frigate' ? 1.15 : type === 'brig' ? 1 : .8; c.width = 108; c.height = 96; g.imageSmoothingEnabled = false; g.drawImage(p.c, 78 - 54 * k, 66 - 48 * k, 108 * k, 96 * k, 0, 0, 108, 96); }
+function shipIcon(c, type) { const p = shipSprite(type, LIV[G ? G.look[1] : 1], .15), g = c.getContext('2d'), k = type === 'frigate' ? 1.15 : type === 'brig' ? 1 : .8; c.width = 108; c.height = 96; g.imageSmoothingEnabled = false; g.drawImage(p.c, (54 * k - p.ox) / k, (38 + 48 * k - p.oy) / k, p.c.width / k, p.c.height / k); }
 function drawBar() {
   const f = fleet(1), key = f.map(s => s.id).join();
   if (key !== cardKey) { cardKey = key; $('cards').replaceChildren(...f.map(s => { const b = document.createElement('button'), c = document.createElement('canvas'); b.id = 's' + s.id; b.setAttribute('aria-label', TYPES[s.type].name); shipIcon(c, s.type); b.append(c, document.createElement('i')); b.onclick = () => { if (sel.size === 1 && sel.has(s.id)) cam.free = false; pick([s.id]); cam.free = false; sound('tick'); }; return b; })); }
@@ -196,6 +196,7 @@ HOOK.say = say; HOOK.sound = sound; HOOK.born = s => { if (sel.size > 1 || !sel.
 const who = t => G.mode === 'team' ? 'Das andere Team' : G.names[t] === 'Computer' || !G.names[t] ? base(t).name : G.names[t];
 const AIMTEXT = { sunk: 'Zu viele Handelsschiffe sind verloren.', taken: 'Die Hafenstadt ist gefallen.', beaten: 'Die Schwarze Flotte hat mehr Beute gemacht.', fallen: 'Beide Heimathäfen sind gefallen.', late: 'Die Zeit ist um, das Ziel ist nicht erreicht.' };
 HOOK.won = (w, why) => {
+  if (!G.net) store.set('round', null);
   sound(w === 1 ? 'win' : 'low'); $('endT').textContent = w === 1 ? 'Sieg!' : w ? 'Niederlage' : why === 'left' ? 'Abgebrochen' : 'Unentschieden';
   if (w === 1 && G.lv && why === 'goal') campDone(G.lv.id, { t: Math.round(G.len - G.t), d: G.diff, sunk: G.sunk[1] + G.sunk[3] });
   $('endP').textContent = G.lv && why === 'goal' ? 'Level geschafft! ' + G.lv.won : G.lv && AIMTEXT[why] ? AIMTEXT[why] : why === 'left' ? (G.P > 2 ? 'Der Gastgeber hat das Spiel verlassen.' : 'Dein Freund hat das Spiel verlassen.') : why === 'quit' ? (w === 1 ? 'Dein Freund hat aufgegeben.' : 'Du hast die Runde aufgegeben.') : why === 'towers' ? G.P > 2 ? (w === 1 ? 'Alle Gegner sind gefallen, das Meer gehört ' + (G.mode === 'team' ? 'euch.' : 'dir.') : who(w) + ' beherrscht das Meer.') : (w === 1 ? base(2).name + ' ist gefallen, das Meer gehört dir.' : base(1).name + ' hat keine Türme mehr.') : w === 1 ? 'Die Zeit ist um, und ' + (G.mode === 'team' ? 'ihr habt' : 'du hast') + ' die meisten Punkte.' : w ? 'Die Zeit ist um, ' + (G.P > 2 ? who(w) : 'der Feind') + ' hat mehr Punkte.' : 'Die Zeit ist um, es steht unentschieden.';
@@ -207,8 +208,18 @@ HOOK.won = (w, why) => {
 };
 
 /* ---------- Ablauf ---------- */
-function show(m) { mode = m; awake(); ptr.clear(); $('start').hidden = m !== 'title'; $('camp').hidden = m !== 'camp'; $('brief').hidden = m !== 'brief'; $('paused').hidden = m !== 'pause' && m !== 'menu'; $('friend').hidden = m !== 'friend'; $('end').hidden = m !== 'end'; for (const i of ['top', 'map', 'bar']) $(i).hidden = menu(); if (menu()) $('aim').hidden = true; if (m !== 'play') { port = null; $('port').hidden = $('bPort').hidden = true; $('hint').hidden = true; $('bHome').hidden = true; } }
+function show(m) { mode = m; if (m === 'title') offer(); if (m === 'play') guard(); awake(); ptr.clear(); $('start').hidden = m !== 'title'; $('camp').hidden = m !== 'camp'; $('brief').hidden = m !== 'brief'; $('paused').hidden = m !== 'pause' && m !== 'menu'; $('friend').hidden = m !== 'friend'; $('end').hidden = m !== 'end'; for (const i of ['top', 'map', 'bar']) $(i).hidden = menu(); if (menu()) $('aim').hidden = true; if (m !== 'play') { port = null; $('port').hidden = $('bPort').hidden = true; $('hint').hidden = true; $('bHome').hidden = true; } }
 function begin(d, net = null, opt = { kind }) { newGame(d?.diff ?? opt.diff ?? diff, d, net, opt); if (opt.look && !G.lv) G.look = opt.look; cardKey = ''; for (const b of $('yard').children) shipIcon(b.querySelector('canvas'), b.dataset.t); pick(fleet(1).map(s => s.id)); cam.free = false; const f = focus(); if (f) { cam.x = isoX(f.x, f.y); cam.y = isoY(f.x, f.y); } setZoom(Math.min(VW, VH) < 560 ? 1 : 1.35); show('play'); drawBar(); }
+// Laufende Runde gegen den Computer sichern: Nach Neuladen oder Absturz bietet die Startseite sie wieder an
+const running = () => ['play', 'pause', 'brief'].includes(mode) && !G.net && !G.over;
+function keep() { if (running()) store.set('round', { at: Date.now(), g: saveGame() }); }
+const kept = () => { const r = store.get('round', null); return r?.g && MAPS[r.g.mode] && Date.now() - r.at < 2592e5 ? r.g : null; };
+function offer() { const g = kept(); $('bResumeR').hidden = !g; if (g) $('bResumeR').textContent = 'Fortsetzen · ' + (MAPS[g.mode].level?.name || { duel: '1 gegen 1', team: '2 gegen 2', ffa: 'Zu fünft' }[g.mode]); }
+$('bResumeR').onclick = () => { audio(); try { begin(kept()); $('bPause').click(); } catch { store.set('round', null); demo(); show('title'); } };
+addEventListener('pagehide', keep);
+// Zurück-Geste am Handy (Wischen vom Rand): öffnet im Spiel die Pause, statt die Seite zu schließen
+function guard() { try { if (!history.state?.kw) history.pushState({ kw: 1 }, ''); } catch {} }
+addEventListener('popstate', () => { if (mode === 'play') $('bPause').click(); });
 $('bStart').onclick = () => { audio(); begin(); }; const toTitle = () => { if (G.net === 'guest') store.set('crew', null); const l = G.lv && G.net !== 'guest'; Net.leave(); demo(); if (l) openCamp(); else show('title'); }; $('bLeave').onclick = toTitle;
 $('bAgain').onclick = () => { const k = G.lv && (G.won && nextLevel()?.id || G.lv.id); if (Net.on && G.net === 'host' && G.P > 2) Net.rematch(k || undefined); else if (k && !G.net) { const next = k !== G.lv.id; begin(null, null, { kind: k }); if (next) openBrief(); } else if (Net.on && G.net) { $('bAgain').textContent = 'Warte auf deinen Freund …'; $('bAgain').disabled = true; Net.rematch(); } else toTitle(); };
 $('bPause').onclick = () => { if (mode === 'play' && !G.over) { $('pauseG').hidden = !G.lv; if (G.lv) $('pauseG').textContent = 'Auftrag: ' + G.lv.goal; $('pauseT').textContent = G.net ? 'Kurs halten!' : 'Pause'; $('pauseP').hidden = !G.net; $('pauseP').textContent = G.P > 2 ? (G.net === 'host' ? 'Das Spiel läuft weiter. Gehst du, endet es für alle.' : 'Das Spiel läuft weiter. Gehst du, übernimmt der Computer deine Flotte.') : 'Gegen einen Freund läuft das Spiel weiter.'; show(G.net ? 'menu' : 'pause'); } }; $('bResume').onclick = () => { audio(); show('play'); }; $('bQuit').onclick = () => { if (G.net && G.P > 2) toTitle(); else if (G.net === 'guest') { Net.act('q'); show('play'); } else finish(2, 'quit'); };
@@ -223,7 +234,6 @@ function openBrief() {
   $('bBrief').disabled = false; $('bBrief').textContent = "Los geht's"; show('brief');
 }
 $('bBrief').onclick = () => { audio(); if (!G.wait) { show('play'); return; } $('bBrief').disabled = true; $('bBrief').textContent = 'Warte auf Mitspieler …'; Net.act('r'); };
-// Bis die erste Etappe auf echten Handys getestet ist, zeigt nur der Link mit #kampagne den Knopf
 let campLv = LEVELS[0].id; const done = () => { const d = store.get('camp', []); return Array.isArray(d) ? d : []; };
 const nextLevel = () => LEVELS[LEVELS.indexOf(G.lv) + 1], isOpen = i => !i || window.KAPER_ALL || done().includes(LEVELS[i - 1].id);
 // stats: bester Sieg je Level, höhere Schwierigkeit zählt mehr als kürzere Zeit
@@ -242,7 +252,6 @@ function setLevel(id) {
 }
 // Die Nummer hinter ?v= in index.html steigt mit jedem Update und zeigt, welche Fassung wirklich geladen ist
 $('ver').textContent = 'Version ' + (/[?&]v=(\d+)/.exec(document.querySelector('script[src*="js/ui.js"]')?.src)?.[1] || '?');
-if (/^#kampagne$/i.test(location.hash)) store.set('campOn', true); $('bCamp').hidden = !window.KAPER_ALL && !store.get('campOn', false);
 $('bCamp').onclick = () => { audio(); openCamp(); }; $('kBack').onclick = () => show('title'); $('kSolo').onclick = () => { audio(); begin(null, null, { kind: campLv }); };
 let lock = null, beat = null, locking = false;
 async function awake() { // Bildschirm anlassen, solange gespielt oder auf Freunde gewartet wird
@@ -254,12 +263,12 @@ function background(on) { // Gastgeber in einer anderen App: ein Worker taktet w
   beat?.terminate(); beat = null; if (!on) return; let last = performance.now();
   try { beat = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),100)']))); beat.onmessage = () => { const t = performance.now(), dt = Math.min(1, (t - last) / 1000); last = t; if (Net.on && G.net === 'host') advance(dt, true); }; } catch {}
 }
-document.addEventListener('visibilitychange', () => { background(document.hidden && Net.on && G.net === 'host'); awake(); if (document.hidden) {  if (mode === 'play' && !G.over && !G.net) show('pause'); ac?.suspend?.(); } else ac?.resume?.(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) keep(); background(document.hidden && Net.on && G.net === 'host'); awake(); if (document.hidden) {  if (mode === 'play' && !G.over && !G.net) show('pause'); ac?.suspend?.(); } else ac?.resume?.(); });
 function demo() { newGame(1, null, null, { kind }); sel.clear(); const h = base(1); cam.x = isoX(h.x + 8, h.y - 3); cam.y = isoY(h.x + 8, h.y - 3) + 40; cam.free = false; setZoom(1); } // ruhige Kulisse hinter dem Startbild
 HOOK.map = () => {
   GULLS = Array.from({ length: 7 }, (_, i) => ({ c: ISLES.filter(i => i.id)[i % ISLES.filter(i => i.id).length], r: 3 + hash(i, 3) * 6, p: hash(i, 9) * 6, s: .22 + hash(i, 4) * .15 })); makeMapBase();
 };
-let prev = 0, uiT = 0;
+let prev = 0, uiT = 0, keepT = 5;
 // Boden einen Kachelrand um das Bild herum vormalen, damit beim Verschieben nichts aufblitzt
 function prepaint() {
   const w = world.width, h = world.height, L = cam.x - w / 2, T = cam.y + uiShift() - h / 2, t0 = performance.now();
@@ -271,7 +280,7 @@ function frame(ms) {
   requestAnimationFrame(frame); const dt = Math.min(.25, (ms - prev) / 1000 || 0); prev = ms; now += dt;
   const live = mode === 'play' || mode === 'brief' || mode === 'menu' || mode === 'end'; advance(dt, live);
   if (mode === 'play' && !cam.free) { const f = focus(); if (f) { const k = 1 - Math.exp(-dt * 5); cam.x += (isoX(f.x, f.y) - cam.x) * k; cam.y += (isoY(f.x, f.y) - cam.y) * k; clampCam(); } }
-  drawWorld(); drawOver();
+  drawWorld(); drawOver(); if ((keepT -= dt) <= 0) { keepT = 5; if (mode === 'play') keep(); }
   if ((uiT -= dt) <= 0 && !menu()) { uiT = .12; drawMap(); if (mode === 'play' || mode === 'menu') drawBar(); if (now > toastT) $('toast').className = ''; }
   prepaint();
 }
