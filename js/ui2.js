@@ -37,7 +37,6 @@ setLevel = id => {
   $('kTip').textContent = open ? l.tip : 'Noch gesperrt: Schafft zuerst das Level davor.';
 };
 for (const b of $('chapters').children) b.onclick = () => { const L = chapter(+b.dataset.c); setLevel((L.find(l => unlocked(l) && !done().includes(l.id)) || L[0]).id); };
-if (window.KAPER_ALL) $('bCamp').hidden = false;
 
 /* ---------- Ende eines Levels ---------- */
 const END = { 1: 'Die Schwarze Flotte ist geschlagen. Doch der Heimweg ist weit, in Kapitel 2 geht es weiter.', 2: 'Die Armada ist besiegt, das Meer ist endgültig frei. Danke fürs Mitsegeln, Kapitäne!' };
