@@ -44,7 +44,7 @@ function newGame(diff = 1, d, net = null, opt = {}) {
   if (d) { for (const s of d.ships) Object.assign(spawn(s.type, s.side, s.x, s.y), { x: s.x, y: s.y, hp: s.hp, max: s.max || TYPES[s.type].hp, a: s.a, id: s.id || uid++ }, extra(s)); uid = Math.max(uid, ...G.ships.map(s => s.id + 1)); for (const s of sides()) G.out[s] = !alive(s); }
   // Auf gespiegelten Karten auch die Startplätze spiegeln
   else for (const side of sides()) { const p = base(side); if (!p) continue; const a = p.ang * DEG, c = Math.cos(a), n = Math.sin(a); ['brig', 'sloop'].forEach((t, i) => { const o = (i * 2 - 1) * (!lv && mode !== 'ffa' && side % 2 === 0 ? -1 : 1); spawn(t, side, p.dx + c * .6 - n * o, p.dy + n * .6 + c * o).a = a; }); }
-  if (lv) { G.look[5] = 0; G.bot[5] = true; if (!d) G.raidT = lv.raids?.first ?? lv.waves?.first ?? 0; for (const s of sides()) G.out[s] = !alive(s); if (!d && net !== 'guest' && lv.boss) { const q = spawn('queen', 2, ...lv.lair); q.hp = q.max = lv.boss[diff]; } if (!d && net !== 'guest') (lv.guards || []).forEach(([t, x, y, from = 0], i) => diff >= from && spawn(t, 2 + i % 2 * 2, x, y)); }
+  if (lv) { G.look[5] = 0; G.bot[5] = true; if (!d) G.raidT = lv.raids?.first ?? lv.waves?.first ?? 0; for (const s of sides()) G.out[s] = !alive(s); if (!d && net !== 'guest' && lv.boss) { const q = spawn('queen', 2, ...lv.lair); q.hp = q.max = lv.boss[diff]; (lv.escort?.[diff] || []).forEach((t, i) => { spawn(t, 2 + i % 2 * 2, lv.lair[0] + (i % 2 ? -2.5 : 2.5), lv.lair[1] + (i % 2 ? 2.5 : -2.5)).escort = 1; }); } if (!d && net !== 'guest') (lv.guards || []).forEach(([t, x, y, from = 0], i) => diff >= from && spawn(t, 2 + i % 2 * 2, x, y)); }
   if (lv?.rule) ruleStart(!d && net !== 'guest'); // Kapitel 2, siehe rules2.js
 }
 // Was sich Schiffe in Kapitel 2 merken (rules2.js): Wachposten, Geleit, Flotte und die Uhren der Bosse
@@ -278,10 +278,18 @@ function reign(s) {
   if (s.fix) { s.target = null; if (dist(s, port) > 2.5 && !s.path.length) s.path = findPath(s, port); return; }
   const prey = near(G.ships.filter(q => q.hp > 0 && q.side && foes(q.side, s.side))); if (prey && (dist(s, prey) < 12 || G.len - G.t > 60)) { if (s.target !== prey) orderAttack([s], prey); }
 }
+// Geleit der Rabenkönigin: bleibt bei ihr und greift an, was ihr zu nahe kommt. Ohne sie kämpft es wie die anderen
+function guard(s) {
+  const q = G.ships.find(q => q.type === 'queen' && q.hp > 0); if (!q) return false;
+  if (s.target && dist(s.target, q) > 10) s.target = null; if (s.target) return true;
+  const e = G.ships.filter(e => e.hp > 0 && e.side && foes(e.side, s.side) && dist(e, q) < 8).sort((a, b) => dist(s, a) - dist(s, b))[0];
+  if (e) orderAttack([s], e); else if (dist(s, q) > 3.5) orderMove([s], q.x + rnd(-2, 2), q.y + rnd(-2, 2)); return true;
+}
 // Schiffe ohne Heimathafen: kämpfen, was nah ist, sonst den nächsten Hafen der Spieler zurückholen
 function plunder(side) {
   for (const s of fleet(side)) {
     if (s.type === 'queen') { reign(s); continue; }
+    if (s.escort && guard(s)) continue;
     if (s.target?.side && dist(s, s.target) > 11) s.target = null; if (s.target) continue;
     const e = inRange(s, 6.5, q => !q.tower); if (e) { orderAttack([s], e); continue; } const prey = (G.lv.trade || G.lv.convoy) && G.ships.filter(q => (!q.side || q.side === 5) && q.hp > 0).sort((a, b) => dist(s, a) - dist(s, b))[0]; if (prey) { orderAttack([s], prey); continue; } if (s.path.length) continue;
     if (G.lv.town) { const p = G.ports.find(p => p.id === G.lv.town), t = portTowers(p).filter(t => t.hp > 0).sort((a, b) => dist(s, a) - dist(s, b))[0]; if (t) orderAttack([s], t); else if (dist(s, { x: p.dx, y: p.dy }) > 2) orderMove([s], p.dx, p.dy); continue; }

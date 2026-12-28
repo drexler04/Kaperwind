@@ -7,7 +7,7 @@
 // aim 'convoy': need von den Handelsschiffen in convoy.at (Abfahrt in Sekunden) erreichen das Ende der Route.
 // aim 'waves': die Hafenstadt town übersteht alle Angriffswellen. from: zwei Orte, size: Schiffe je Welle, gap: Pause danach,
 // max: spätestens dann kommt die nächste Welle, auch wenn noch Feinde da sind. own an einer Insel: gehört von Anfang an dieser Seite.
-// aim 'boss': die Rabenkönigin versenken. boss: ihre Stärke je Schwierigkeit, lair: Startplatz. Sie repariert in Häfen der Seite 2.
+// aim 'boss': die Rabenkönigin versenken. boss: ihre Stärke je Schwierigkeit, lair: Startplatz, escort: ihr Geleit je Schwierigkeit. Sie repariert in Häfen der Seite 2.
 // aim 'capital': alle Türme am Hafen port zerstören. rivals: Seite 2 und 4 sind Computerflotten mit Heimathafen,
 // fleet: höchstens so viele Schiffe je Flotte, purse: Anteil am Einkommen, beides je Schwierigkeit.
 // fort: Stärke der Festungstürme je Schwierigkeit. won: Text nach dem Sieg. raids: ab first Sekunden alle every[Schwierigkeit] Sekunden ein Überfall von einem der Orte from; die Größen in size
@@ -56,7 +56,7 @@ const LEVELS = [
       { id: 'p0', side: 0, x: 22, y: 55, r: 5.8, ang: 0, name: 'Port Albrecht' }, { id: 'p1', side: 0, x: 55, y: 22, r: 5.8, ang: 90, name: 'Santa Aurelia' }, { id: 'p2', side: 0, x: 40, y: 40, r: 5.8, ang: 225, name: 'San Telmo' }, { id: 'p3', side: 0, x: 63, y: 65, r: 5.2, ang: 225, name: 'Kap Linden' },
       { x: 14, y: 14, r: 4 }, { x: 28, y: 42, r: 1.8 }, { x: 43, y: 27, r: 1.8 }, { x: 10, y: 68, r: 2.4 }, { x: 68, y: 10, r: 2.4 }] } },
   { id: 'k7', name: 'Das Flaggschiff', story: 'Die Rabenkönigin ist ausgelaufen, das größte Kriegsschiff der Schwarzen Flotte. In zwei Häfen lässt sie sich flicken.', goal: 'Versenkt die Rabenkönigin.', tip: 'Einer erobert ihre Häfen, der andere hält sie im Kampf.', won: 'Die Rabenkönigin liegt auf dem Grund.',
-    time: 600, ships: ['sloop', 'brig', 'frigate'], works: ['market', 'tower', 'yard'], aim: { kind: 'boss' }, boss: [1000, 1400, 1700], lair: [56, 56],
+    time: 600, ships: ['sloop', 'brig', 'frigate'], works: ['market', 'tower', 'yard'], aim: { kind: 'boss' }, boss: [1000, 1400, 2000], escort: [[], [], ['sloop', 'sloop']], lair: [56, 56],
     raids: { first: 60, every: [75, 60, 45], from: [[66, 58], [58, 66]], size: [[1], [1, 2], [2, 2, 3]], types: ['sloop', 'brig', 'sloop'] },
     map: { n: 72, seats: 4, mode: 'team', isles: [
       { id: 'b1', side: 1, x: 13, y: 35, r: 8, ang: 20, tow: [58, -20, 100] }, { id: 'b3', side: 3, x: 35, y: 13, r: 8, ang: 70, tow: [32, 110, -10] },
