@@ -4,6 +4,8 @@ Seeschlacht im Browser: Segelschiffe, Kanonen, zehn Minuten pro Runde. 1 gegen 1
 
 Reines HTML, CSS und JavaScript ohne Build-Schritt. Zum Ausprobieren den Ordner mit einem beliebigen Webserver öffnen, z. B. `python3 -m http.server`.
 
+Tests (Regeln, Karten, Wegfindung, Spielstand): `node --test tests/*.test.js`
+
 - `js/gfx.js`: 3D-Modelle, die zu isometrischen Sprites gerendert werden
 - `js/world.js`: Inseln, Boden, Wegfindung
 - `js/levels.js`: Levels der Kampagne (Karte, Ziel, Überfälle)
