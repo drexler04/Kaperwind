@@ -2,6 +2,11 @@
 --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
+/* Kampagne: Kapitelauswahl und Kapitel 2 */
+#bfT{font-size:min(30px,7vw)}
+#chapters{display:grid;grid-template-columns:1fr 1fr;margin:10px 0;border:2px solid #7d5719;border-radius:6px;overflow:hidden}#chapters button{height:44px;font-weight:700}#chapters .on{background:#7a4a27;color:#ffe7a8}
+#levels h3{grid-column:1/-1;margin:3px 0 0;font:700 25px/1.1 Almendra,Georgia,serif;color:#6d1d12}
+#camp .go:disabled{filter:grayscale(.8);opacity:.6}dl.camp{font-size:14px;gap:3px 9px}
 html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:#164a78;color:#f7e9c6;font:500 16px/1.4 "Alegreya Sans",system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
 h1,h2,b#time,.go{font-family:Almendra,Georgia,serif}
 button{font:inherit;color:inherit;border:0;padding:0;background:none;cursor:pointer;touch-action:manipulation}
