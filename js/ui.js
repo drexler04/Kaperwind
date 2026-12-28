@@ -5,7 +5,7 @@ let VW = 0, VH = 0, DPR = 1, zoom = 1, mode = 'title', diff = store.get('diff', 
 const cam = { x: 0, y: 0, free: false }, sel = new Set();
 const COL = ['#e9dcb8', '#2a66b8', '#b3301f', '#2c8a3c', '#d08f10', '#7a35a8'], LIGHT_COL = ['#fff3cf', '#6aa8f5', '#ff6a4f', '#6fd07c', '#ffd048', '#c78af0'], LIV = ['trade', 'own', 'pirate', 'green', 'gold', 'violet'], COLNAME = ['', 'Blau', 'Rot', 'Grün', 'Gold', 'Violett'];
 const col = s => COL[s && G.look[s]], lcol = s => LIGHT_COL[s && G.look[s]], foe = s => foes(s, 1);
-const menu = () => ['title', 'friend', 'camp'].includes(mode); // Startbild und Menüs: keine Spielanzeige
+const menu = () => ['title', 'friend', 'camp', 'stats'].includes(mode); // Startbild und Menüs: keine Spielanzeige
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 function resize() { VW = innerWidth; VH = innerHeight; DPR = Math.min(2, devicePixelRatio || 1); over.width = VW * DPR; over.height = VH * DPR; setZoom(zoom); }
@@ -211,7 +211,7 @@ HOOK.won = (w, why) => {
 };
 
 /* ---------- Ablauf ---------- */
-function show(m) { mode = m; if (m === 'title') offer(); if (m === 'play') guard(); awake(); ptr.clear(); $('start').hidden = m !== 'title'; $('camp').hidden = m !== 'camp'; $('brief').hidden = m !== 'brief'; $('paused').hidden = m !== 'pause' && m !== 'menu'; $('friend').hidden = m !== 'friend'; $('end').hidden = m !== 'end'; for (const i of ['top', 'map', 'bar']) $(i).hidden = menu(); if (menu()) $('aim').hidden = true; if (m !== 'play') { port = null; $('port').hidden = $('bPort').hidden = true; $('hint').hidden = true; $('bHome').hidden = true; } }
+function show(m) { mode = m; if (m === 'title') offer(); if (m === 'play') guard(); awake(); ptr.clear(); $('start').hidden = m !== 'title'; $('camp').hidden = m !== 'camp'; $('stats').hidden = m !== 'stats'; $('brief').hidden = m !== 'brief'; $('paused').hidden = m !== 'pause' && m !== 'menu'; $('friend').hidden = m !== 'friend'; $('end').hidden = m !== 'end'; for (const i of ['top', 'map', 'bar']) $(i).hidden = menu(); if (menu()) $('aim').hidden = true; if (m !== 'play') { port = null; $('port').hidden = $('bPort').hidden = true; $('hint').hidden = true; $('bHome').hidden = true; } }
 function begin(d, net = null, opt = { kind }) { newGame(d?.diff ?? opt.diff ?? diff, d, net, opt); if (opt.look && !G.lv) G.look = opt.look; cardKey = ''; for (const b of $('yard').children) shipIcon(b.querySelector('canvas'), b.dataset.t); pick(fleet(1).map(s => s.id)); cam.free = false; const f = focus(); if (f) { cam.x = isoX(f.x, f.y); cam.y = isoY(f.x, f.y); } setZoom(Math.min(VW, VH) < 560 ? 1 : 1.35); show('play'); drawBar(); }
 // Laufende Runde gegen den Computer sichern: Nach Neuladen oder Absturz bietet die Startseite sie wieder an
 const running = () => ['play', 'pause', 'brief'].includes(mode) && !G.net && !G.over;
