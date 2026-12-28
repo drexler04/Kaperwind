@@ -41,7 +41,7 @@ const Net = (() => {
   }
   async function connect(r, c, k = kind) {
     leave(); const id = ++attempt; role = r; code = c; lobby = k; err('');
-    $('fPick').hidden = true; $('fWait').hidden = false; for (const i of ['bInvite', 'seats', 'bGo']) $(i).hidden = true; $('fHow').textContent = $('fCode').textContent = ''; $('fText').textContent = r === 'h' ? 'Hafen wird vorbereitet …' : 'Suche das Spiel ' + c + ' …';
+    $('fPick').hidden = true; $('fWait').hidden = false; for (const i of ['bInvite', 'seats', 'wDiff', 'bGo']) $(i).hidden = true; $('fHow').textContent = $('fCode').textContent = ''; $('fText').textContent = r === 'h' ? 'Hafen wird vorbereitet …' : 'Suche das Spiel ' + c + ' …';
     try {
       const l = await (inArtifact() ? openRoom : openPeer)(c, r); if (id !== attempt) { l.close(); return; } link = l;
       if (r === 'h') { $('fText').textContent = pair() ? 'Warte auf deinen Freund. Dein Code:' : 'Gib den anderen diesen Code:'; $('fCode').textContent = c; $('bInvite').textContent = 'Einladung senden'; $('bInvite').hidden = inArtifact(); $('fHow').textContent = inArtifact() ? 'Die anderen öffnen dieselbe Seite, tippen auf „Mit Freunden“ und geben den Code ein. Lass das Spiel solange offen.' : 'Kehre nach dem Verschicken gleich hierher zurück. Das Spiel muss offen bleiben.'; showSeats(); }
@@ -70,7 +70,7 @@ const Net = (() => {
   const seatMap = () => Object.fromEntries([...members].map(([id, m]) => [id, m.seat]));
   const names = () => { const n = Array(MAPS[lobby].seats + 1).fill(''); n[1] = myName(); for (const m of members.values()) n[m.seat] = m.name; return n; };
   // Bis zum Start hält ein eigener Takt die Lobby aktuell
-  function pulse() { if (!link || started) return; link.send(role === 'h' ? { lob: lobby, nm: names(), free: seatsLeft().length, b: ++beat } : { hi: 1, name: myName(), b: ++sent }, role === 'h' ? seatMap() : null); if (role === 'g' && heard && performance.now() - heard > 25000) fail('bye'); }
+  function pulse() { if (!link || started) return; link.send(role === 'h' ? { lob: lobby, d: diff, nm: names(), free: seatsLeft().length, b: ++beat } : { hi: 1, name: myName(), b: ++sent }, role === 'h' ? seatMap() : null); if (role === 'g' && heard && performance.now() - heard > 25000) fail('bye'); }
   setInterval(pulse, 600);
   function showSeats(list = names(), mine = 1) {
     const n = MAPS[lobby] ? MAPS[lobby].seats : 0, team = lobby === 'team'; if (!n) return; $('seats').hidden = pair(); if (pair()) return; const rows = team ? [['Team 1', 1, 3], ['Team 2', 2, 4]] : [['', 1, 2, 3, 4, 5].slice(0, n + 1)];
@@ -78,7 +78,7 @@ const Net = (() => {
       const li = document.createElement('li'), b = document.createElement('button'), i = document.createElement('i'), sp = document.createElement('span'), sm = document.createElement('small'), name = nick(list[k]);
       i.style.background = COL[k]; sp.textContent = k === mine ? name + ' (du)' : name || 'Computer'; sm.textContent = HOMES[k - 1]; b.className = (name ? '' : 'bot') + (seatSel === k ? ' on' : ''); b.type = 'button'; b.append(i, sp, sm); b.disabled = role !== 'h' || k === 1; b.onclick = () => swapSeats(k); li.append(b); return li;
     })]));
-    if (role === 'h') { $('bGo').hidden = false; $('bGo').disabled = !members.size; if (members.size) $('fHow').textContent = 'Tippe zwei Plätze an, um sie zu tauschen. Freie Plätze spielt der Computer.'; }
+    if (role === 'h') { $('bGo').hidden = $('wDiff').hidden = false; $('bGo').disabled = !members.size; if (members.size) $('fHow').textContent = 'Tippe zwei Plätze an, um sie zu tauschen. Freie Plätze spielt der Computer.'; }
   }
   function swapSeats(k) { if (!seatSel) seatSel = k; else { const a = seatSel; for (const m of members.values()) m.seat = m.seat === a ? k : m.seat === k ? a : m.seat; seatSel = 0; } showSeats(); pulse(); }
 
@@ -103,7 +103,7 @@ const Net = (() => {
     if (!m || typeof m !== 'object' || !role) return; if (role === 'h') { fromGuest(m, from); return; }
     if (m.full) { fail('full'); return; }
     if (m.bye) { store.set('crew', null); if (!started) fail('bye'); else over(); return; }
-    heard = performance.now(); if (from) { if (m.n) fromHost(m, from); else if (m.lob && !started) { if (!MAPS[m.lob]) { $('fText').textContent = 'Dein Spiel ist veraltet. Bitte lade die Seite neu.'; return; } lobby = m.lob; $('fText').textContent = pair() ? 'Verbunden. Gleich geht es los.' : 'Du bist an Bord. Der Gastgeber startet die Runde.'; showSeats(Array.isArray(m.nm) ? m.nm : [], from); } }
+    heard = performance.now(); if (from) { if (m.n) fromHost(m, from); else if (m.lob && !started) { if (!MAPS[m.lob]) { $('fText').textContent = 'Dein Spiel ist veraltet. Bitte lade die Seite neu.'; return; } lobby = m.lob; $('fText').textContent = pair() ? 'Verbunden. Gleich geht es los.' : 'Du bist an Bord. Der Gastgeber startet die Runde.'; $('fHow').textContent = !pair() && GRADE[m.d] ? 'Computerstärke: ' + GRADE[m.d] : ''; showSeats(Array.isArray(m.nm) ? m.nm : [], from); } }
   }
   // Gegenüber ist weg: Runde beenden oder am Ende nur noch zum Hauptmenü
   function over() { if (mode === 'end') { $('bAgain').disabled = false; $('bAgain').textContent = 'Zum Hauptmenü'; $('bLeave').hidden = true; $('endP').textContent = G.P > 2 ? 'Der Gastgeber hat das Spiel verlassen.' : 'Dein Freund hat das Spiel verlassen.'; leave(); } else { leave(); G.over = true; HOOK.won(G.P > 2 ? 0 : 1, 'left'); } }
