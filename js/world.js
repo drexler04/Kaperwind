@@ -113,9 +113,17 @@ function makeSurf() { SURF = []; for (let j = 0; j < N * 2; j++) for (let i = 0;
 
 /* Wegfindung: A* auf dem Kachelraster, danach geglättet */
 let PASS, NEAR;
-function makePass() { PASS = new Uint8Array(N * N); NEAR = new Uint8Array(N * N); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const c = coast(i + .5, j + .5); PASS[j * N + i] = i > 1 && j > 1 && i < N - 2 && j < N - 2 && c < -1.1 ? 1 : 0; NEAR[j * N + i] = c > -2.2 ? 1 : 0; } }
+function makePass() { PASS = new Uint8Array(N * N); NEAR = new Uint8Array(N * N); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const c = coast(i + .5, j + .5); PASS[j * N + i] = i > 1 && j > 1 && i < N - 2 && j < N - 2 && c < -1.1 && [[0, .5], [1, .5], [.5, 0], [.5, 1]].every(([u, v]) => coast(i + u, j + v) < -.8) ? 1 : 0; NEAR[j * N + i] = c > -2.2 ? 1 : 0; } onlySea(); }
+// Buchten ohne Zugang zum offenen Meer zählen als Land, sonst schickt ein Tipp dorthin die Schiffe an die Küste
+function onlySea() {
+  const seen = new Uint8Array(N * N); let sea = [];
+  for (let s = 0; s < N * N; s++) { if (!PASS[s] || seen[s]) continue; const part = [s]; seen[s] = 1; for (let i = 0; i < part.length; i++) for (const d of [1, -1, N, -N]) { const o = part[i] + d; if (PASS[o] && !seen[o]) { seen[o] = 1; part.push(o); } } if (part.length > sea.length) sea = part; }
+  PASS.fill(0); for (const c of sea) PASS[c] = 1;
+}
+// Mitte der nächsten freien Kachel: anders als nearestSea() immer mit Abstand zur Küste
+function offshore(x, y) { const p = nearestSea(x, y); return { x: (p.x | 0) + .5, y: (p.y | 0) + .5 }; }
 function nearestSea(x, y) { const i = Math.max(0, Math.min(N - 1, x | 0)), j = Math.max(0, Math.min(N - 1, y | 0)); if (PASS[j * N + i]) return { x, y }; let b = null, bd = 1e9; for (let v = 0; v < N; v++) for (let u = 0; u < N; u++) if (PASS[v * N + u]) { const d = (u + .5 - x) ** 2 + (v + .5 - y) ** 2; if (d < bd) { bd = d; b = { x: u + .5, y: v + .5 }; } } return b; }
-function clear(a, b) { const d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.ceil(d * 3); for (let i = 1; i <= n; i++) if (!sailable(a.x + (b.x - a.x) * i / n, a.y + (b.y - a.y) * i / n)) return false; return true; }
+function clear(a, b) { const d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.ceil(d * 6); for (let i = 1; i <= n; i++) if (!sailable(a.x + (b.x - a.x) * i / n, a.y + (b.y - a.y) * i / n)) return false; return true; }
 // Auf gespiegelten Karten wird immer in derselben Hälfte gesucht, damit beide Teams gleiche Wege bekommen
 function findPath(a, b) { const m = p => ({ x: p.y, y: p.x }); return MIRROR && a.x > a.y ? searchPath(m(a), m(b)).map(m) : searchPath(a, b); }
 function searchPath(a, b) {

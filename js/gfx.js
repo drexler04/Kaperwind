@@ -69,10 +69,13 @@ function texture(t, u, v, X, Y) {
   }
 }
 
+// Arbeitsspeicher fürs Rendern wird wiederverwendet, statt für jedes Bild gut 1,5 MB neu anzulegen
+let _work = null;
+function workspace(n) { if (!_work || _work.n < n) _work = { n, zb: new Float32Array(n), px: new Float32Array(n * 3), sh: new Uint8Array(n) }; _work.zb.fill(-1e9); _work.sh.fill(0); return _work; }
 const LIGHT = (l => [-.22 / l, .62 / l, .78 / l])(Math.hypot(.22, .62, .78));
 // Modell -> Sprite. ox/oy = Bildpunkt des Modell-Ursprungs.
 function bake(model, W, H, ox, oy, yaw = 0, shadow = true) {
-  const S = 2, w = W * S, h = H * S, zb = new Float32Array(w * h).fill(-1e9), px = new Float32Array(w * h * 3), sh = new Uint8Array(w * h);
+  const S = 2, w = W * S, h = H * S, { zb, px, sh } = workspace(w * h);
   const cs = Math.cos(yaw), sn = Math.sin(yaw), rot = p => [p[0] * cs - p[1] * sn, p[0] * sn + p[1] * cs, p[2]];
   const scr = p => [(ox + (p[0] - p[1]) * 32) * S, (oy + (p[0] + p[1]) * 16 - p[2] * ZS) * S, (p[0] + p[1]) * .612 + p[2] * .5];
   const raster = (A, B, C, f) => {
@@ -110,6 +113,12 @@ function bake(model, W, H, ox, oy, yaw = 0, shadow = true) {
   }
   cx.putImageData(im, 0, 0);
   return { c: cv, ox, oy };
+}
+// Leeren Rand abschneiden: spart bei Schiffen den größten Teil des Speichers
+function trim({ c, ox, oy }) {
+  const w = c.width, h = c.height, d = c.getContext('2d').getImageData(0, 0, w, h).data; let x0 = w, y0 = h, x1 = 0, y1 = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  if (x1 < x0) return { c, ox, oy }; const t = mkCanvas(x1 - x0 + 1, y1 - y0 + 1); t.getContext('2d').drawImage(c, -x0, -y0); c.width = c.height = 0; return { c: t, ox: ox - x0, oy: oy - y0 };
 }
 
 /* ---------- Schiffe ---------- */
@@ -176,10 +185,13 @@ function shipModel(type, liv) {
   m.tri(a, b, mid, sail, 'sail', [0, 0], [.1, 1], [.3, .4]).tri(b, c, mid, sail, 'sail', [0, 1], [.4, 0], [.3, .4]).tri(c, a, mid, sail, 'sail', [.4, 0], [0, 0], [.3, .4]);
   return m;
 }
-const DIRS = 32, _ships = {}, _models = {};
+// Nur die zuletzt gebrauchten Schiffsbilder bleiben im Speicher, auch über viele Runden hinweg
+const DIRS = 32, SHIPS_MAX = 320, _ships = new Map(), _models = {};
 function shipSprite(type, liv, ang) {
   const k = ((Math.round(ang / 6.283185 * DIRS) % DIRS) + DIRS) % DIRS, key = type + liv + k;
-  return _ships[key] || (_ships[key] = bake(_models[type + liv] || (_models[type + liv] = shipModel(type, liv)), 168, 150, 78, 104, k / DIRS * 6.283185));
+  let p = _ships.get(key); if (p) { _ships.delete(key); _ships.set(key, p); return p; }
+  p = trim(bake(_models[type + liv] || (_models[type + liv] = shipModel(type, liv)), 168, 150, 78, 104, k / DIRS * 6.283185)); _ships.set(key, p);
+  if (_ships.size > SHIPS_MAX) { const [old, q] = _ships.entries().next().value; q.c.width = q.c.height = 0; _ships.delete(old); } return p;
 }
 
 /* ---------- Gebäude und Natur ---------- */
