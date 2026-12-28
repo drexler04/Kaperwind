@@ -6,6 +6,8 @@ Reines HTML, CSS und JavaScript ohne Build-Schritt. Zum Ausprobieren den Ordner 
 
 Tests (Regeln, Karten, Wegfindung, Spielstand): `node --test tests/*.test.js`
 
+Schwierigkeit messen (nachgestellter Spieler mit Markt-Strategie, Computer als Partner): `node tests/balance/messen.js 20 k12,k14`
+
 - `js/gfx.js`: 3D-Modelle, die zu isometrischen Sprites gerendert werden
 - `js/world.js`: Inseln, Boden, Wegfindung
 - `js/levels.js`: Levels der Kampagne (Karte, Ziel, Überfälle)

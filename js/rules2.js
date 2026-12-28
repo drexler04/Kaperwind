@@ -121,7 +121,7 @@ const RULES = {
       return a.held >= l.aim.need || (a.foe >= l.aim.need && 'beaten');
     },
     // Erst eine kleine Flotte, danach spart der Computer auf Fregatten
-    save(side) { const n = fleet(side).length + G.queue[side].length; if (n >= 3) { if (n >= G.max) { const s = fleet(side).find(s => s.type === 'sloop'); if (s) s.target ||= inRange(s, 14); } if (level(base(side), 'market') < 2) upgrade(side, base(side), 'market'); else build(side, 'frigate'); const g = G.gold[side]; G.gold[side] = 0; think(side); G.gold[side] += g; } else think(side); },
+    save(side) { const n = fleet(side).filter(s => !s.hunt).length + G.queue[side].length; if (n >= 3) { if (n >= G.max) { const s = fleet(side).find(s => s.type === 'sloop'); if (s) s.target ||= inRange(s, 14); } if (level(base(side), 'market') < 2) upgrade(side, base(side), 'market'); else build(side, 'frigate'); const g = G.gold[side]; G.gold[side] = 0; think(side); G.gold[side] += g; } else think(side); },
     mate(side) { RULES.race.save(side); }, foe(side) { RULES.race.save(side); },
     text: (a, l) => ['Fregatten: ' + a.held + ' von ' + l.aim.need + ' · Feind: ' + a.foe, a.held / l.aim.need],
     goal: () => closest(G.ports.filter(p => !p.side && (!p.own || foes(p.own, 1))).map(quay), fleet(1)[0]) || closest(crew(2), fleet(1)[0]),
@@ -207,12 +207,35 @@ const RULES = {
 };
 for (const l of LEVELS) if (RULES[l.aim.kind]) l.rule = RULES[l.aim.kind];
 
+/* Plünderer, nur auf Schwer: Sie fahren zum Hafen mit dem größten Markt, auch zum Heimathafen, und je vier Marktstufen des Teams
+   kommt ein Schiff mehr. Ankern sie dort LOOT_T Sekunden ohne Gegenwehr, verliert er eine Marktstufe, ohne Markt LOOT_GOLD Gold. hunt im Level: first, every (Sekunden), min, max (Schiffe) */
+const LOOT_T = 6, LOOT_GOLD = 150, riches = () => teamPorts().filter(p => !(p.side && G.out[p.side]));
+const HUNT = {
+  crew: (n, i) => n > 3 && i % 3 === 2 && G.lv.aim.kind !== 'race' ? 'frigate' : i % 2 ? 'sloop' : 'brig',
+  tick(dt, a, l) {
+    const H = l.hunt; if (!H || G.diff < 2) return; const h = a.hunt ||= { t: H.first, n: 0, cap: 0 }, band = G.ships.filter(s => s.hunt && s.hp > 0);
+    if ((h.t -= dt) <= 0) {
+      h.t = H.every; const M = riches().reduce((n, p) => n + p.m, 0), n = Math.min(H.max, H.min + (M >> 2), 14 - crew(2).length), [x, y] = H.from[h.n++ % H.from.length];
+      if (n > 0 && !band.length && riches().length) { const p = HUNT.prey({ x, y }); HUNT.at = p.id; for (let i = 0; i < n; i++) spawn(HUNT.crew(n, i), 2 + i % 2 * 2, x + rnd(-2, 2), y + rnd(-2, 2)).hunt = 1; tellAll('Plünderer! Sie haben es auf ' + p.name + ' abgesehen', 'low'); }
+    }
+    const p = HUNT.at && riches().find(p => p.id === HUNT.at), here = p && band.some(s => dist(s, quay(p)) < 3.6) && !crew(1).some(s => dist(s, quay(p)) < 3.6);
+    h.cap = here ? h.cap + dt / LOOT_T : Math.max(0, h.cap - dt / LOOT_T); if (h.cap >= 1) { h.cap = 0; blast(quay(p), 8); const had = p.m; if (had) p.m--; else G.gold[p.own] = Math.max(0, G.gold[p.own] - LOOT_GOLD); tellAll(p.name + ' wurde geplündert! ' + (had ? 'Der Markt verliert eine Stufe' : 'Es fehlen bis zu ' + LOOT_GOLD + ' Gold'), 'low'); }
+    for (const s of band) HUNT.lead(s);
+  },
+  prey: s => riches().sort((a, b) => b.m - a.m || dist(quay(a), s) - dist(quay(b), s))[0],
+  // Fährt zum Markt und lässt sich nur von Schiffen aufhalten, die nah sind. Hat das Team keinen Hafen mehr, kämpft es wie die anderen
+  lead(s) {
+    const p = riches().find(p => p.id === HUNT.at) || HUNT.prey(s); if (!p) { s.hunt = 0; return; } HUNT.at = p.id;
+    const e = s.target?.hp > 0 && !s.target.tower && dist(s, s.target) < 4.5 ? s.target : inRange(s, 4, q => !q.tower); if (e) { if (s.target !== e) orderAttack([s], e); } else goTo(s, quay(p), 2);
+  },
+};
+
 // Nach newGame() auf beiden Handys; fresh = neue Runde auf dem Handy, das rechnet
-function ruleStart(fresh) { const l = G.lv, a = G.aim; l.rule.prep?.(l); if (!fresh) return; for (const s of crew(2)) s.post = { x: s.x, y: s.y }; l.rule.start?.(a, l); }
+function ruleStart(fresh) { const l = G.lv, a = G.aim; HUNT.at = null; l.rule.prep?.(l); if (!fresh) return; for (const s of crew(2)) s.post = { x: s.x, y: s.y }; l.rule.start?.(a, l); }
 function ruleTick(dt) {
   const l = G.lv, R = l.rule; G.brain ||= [];
   for (const s of sides()) if (G.bot[s]) { G.ai[s] = 9; /* tick() soll hier nicht selbst denken */ if ((G.brain[s] = (G.brain[s] ?? Math.random() * 1.6) - dt) <= 0) { G.brain[s] = 1.6; if (teamOf(s) === 1) (R.mate || think)(s); else (R.foe || prowl)(s); } }
-  const end = R.tick(dt, G.aim, l); if (end === true) finish(1, 'goal'); else if (end) finish(2, end); else if ([1, 3].every(s => G.out[s])) finish(2, 'fallen'); else if (G.t <= 0) finish(2, 'late');
+  HUNT.tick(dt, G.aim, l); const end = R.tick(dt, G.aim, l); if (end === true) finish(1, 'goal'); else if (end) finish(2, end); else if ([1, 3].every(s => G.out[s])) finish(2, 'fallen'); else if (G.t <= 0) finish(2, 'late');
 }
 // Nebel: Sichtkreise des Teams. Gegner außerhalb werden weder gezeichnet noch antippbar
 const sight = () => [...crew(1).map(s => ({ x: s.x, y: s.y, r: 9 })), ...G.ports.filter(p => p.own && teamOf(p.own) === 1).map(p => ({ x: p.x, y: p.y, r: p.side ? 13 : 19 }))];
