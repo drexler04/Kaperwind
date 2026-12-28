@@ -48,7 +48,7 @@ function newGame(diff = 1, d, net = null, opt = {}) {
   if (lv?.rule) ruleStart(!d && net !== 'guest'); // Kapitel 2, siehe rules2.js
 }
 // Was sich Schiffe in Kapitel 2 merken (rules2.js): Wachposten, Geleit, Flotte und die Uhren der Bosse
-const extra = s => Object.fromEntries(['post', 'escort', 'no', 'ram', 'gun', 'call', 'was'].filter(k => s[k] !== undefined).map(k => [k, s[k]]));
+const extra = s => Object.fromEntries(['post', 'escort', 'no', 'ram', 'gun', 'call', 'was', 'hunt'].filter(k => s[k] !== undefined).map(k => [k, s[k]]));
 const saveGame = () => G && !G.over && !G.net ? { mode: G.map, queue: G.queue, cool: G.cool, crates: G.crates, aim: G.aim, route: G.route, tradeT: G.tradeT, raidT: G.raidT, raidN: G.raidN, hoard: G.hoard, hoardDone: G.hoardDone, t: G.t, diff: G.diff, gold: G.gold, pts: G.pts, sunk: G.sunk, razed: G.razed, ports: Object.fromEntries(G.ports.map(p => [p.id, [p.own, p.m, p.w]])), towers: G.towers.map(t => t.hp), ships: G.ships.filter(s => s.hp > 0).map(s => ({ id: s.id, type: s.type, side: s.side, x: s.x, y: s.y, a: s.a, hp: s.hp, max: s.max, ...extra(s) })) } : null;
 const base = side => G.ports.find(p => p.side === side);
 const fleet = side => G.ships.filter(s => s.side === side && s.hp > 0);
@@ -62,7 +62,7 @@ function spawn(type, side, x, y) {
 // In der Kampagne sind nicht von Anfang an alle Schiffe und Ausbauten frei
 const allowed = (what, k) => !G.lv || G.lv[what].includes(k);
 function build(side, type) {
-  const T = TYPES[type]; if (!T.cost || !allowed('ships', type)) return 'no'; if (G.out[side]) return 'out'; if (G.gold[side] < T.cost) return 'gold'; if (fleet(side).length + G.queue[side].length >= (G.lv?.rivals && teamOf(side) === 2 ? G.lv.fleet[G.diff] : G.max)) return 'full';
+  const T = TYPES[type]; if (!T.cost || !allowed('ships', type)) return 'no'; if (G.out[side]) return 'out'; if (G.gold[side] < T.cost) return 'gold'; if (fleet(side).filter(s => !s.hunt).length + G.queue[side].length >= (G.lv?.rivals && teamOf(side) === 2 ? G.lv.fleet[G.diff] : G.max)) return 'full';
   G.gold[side] -= T.cost; G.queue[side].push({ type, t: T.time, T: T.time }); return 'ok';
 }
 // Alle Türme eines Hafens: daheim die drei vom Start und zwei Bauplätze, sonst nur die Bauplätze

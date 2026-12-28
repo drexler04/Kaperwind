@@ -19,3 +19,14 @@ test('Bosse behalten nach dem Laden Lebenspunkte, Uhren und Geleit', () => {
   const b = T.RULES.kings.king(); assert.equal(b.hp, hp); assert.equal(b.call, call); assert.ok(b.max > b.hp); assert.equal(T.game().ships.filter(s => s.escort).length, 2); T.tick(.05); assert.equal(T.game().aim.held, 2);
 });
 test('Wachen kennen nach dem Laden ihren Posten', () => { const T = load(); T.newGame(0, null, null, { kind: 'k10', bots: [2, 3, 4] }); const n = T.game().ships.filter(s => s.post).length; assert.ok(n > 1); again(T); assert.equal(T.game().ships.filter(s => s.post).length, n); });
+const raid = diff => { const T = load(); T.newGame(diff, null, null, { kind: 'k12', bots: [2, 4] }); const G = T.game(), home = G.ports.find(p => p.side === 1); home.m = 2; G.raidT = 999; G.ships = []; G.aim.hunt = { t: .1, n: 0, cap: 0 }; for (const t of G.towers) if (t.home === 1) t.hp = t.max = 1e5; return { T, G, home, band: () => G.ships.filter(s => s.hunt && s.hp > 0) }; };
+test('Plünderer kommen nur auf Schwer', () => { for (const d of [0, 1, 2]) { const { T, band } = raid(d); T.tick(.2); assert.equal(band().length > 0, d === 2); } });
+test('mehr Märkte locken mehr Plünderer an', () => { const n = m => { const { T, G, band } = raid(2); for (const p of G.ports) if (p.side % 2) p.m = m; T.tick(.2); return band().length; }; assert.ok(n(2) > n(0)); assert.ok(n(0) > 0, 'auch ohne Märkte'); });
+test('Plünderer fahren in den Heimathafen und senken den Markt, ein Schiff im Hafen hält sie auf', () => {
+  for (const defend of [false, true]) {
+    const { T, G, home, band } = raid(2); T.tick(.2); for (const s of band()) s.hp = s.max = 1e5;
+    if (defend) { const s = T.spawn('frigate', 1, home.dx, home.dy); s.hp = s.max = 1e6; }
+    for (let i = 0; i < 2400 && home.m === 2 && !G.over; i++) { T.tick(.05); if (defend) { const s = G.ships.find(s => s.side === 1); s.target = null; s.path = []; } } assert.equal(home.m, defend ? 2 : 1);
+  }
+});
+test('Plünderer bleiben nach dem Laden Plünderer', () => { const { T, band } = raid(2); T.tick(.2); const n = band().length; again(T); assert.equal(T.game().ships.filter(s => s.hunt).length, n); });

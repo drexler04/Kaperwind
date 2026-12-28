@@ -233,7 +233,7 @@ for (const b of document.querySelectorAll('.kinds button')) b.onclick = () => se
 /* ---------- Kampagne ---------- */
 // Auftrag vor dem Level. Zu zweit geht es los, wenn beide bereit sind (G.wait, siehe net.js), solange steht das Spiel
 function openBrief() {
-  const l = G.lv; $('bfN').textContent = 'Level ' + (LEVELS.indexOf(l) + 1); $('bfT').textContent = l.name; $('bfS').textContent = l.story; $('bfG').textContent = l.goal; $('bfH').textContent = l.tip;
+  const l = G.lv; $('bfN').textContent = 'Level ' + (LEVELS.indexOf(l) + 1); $('bfT').textContent = l.name; $('bfS').textContent = l.story; $('bfG').textContent = l.goal; $('bfH').textContent = l.tip + (l.hunt && G.diff > 1 ? ' Vorsicht: Plünderer greifen eure Märkte an, auch im Heimathafen.' : '');
   $('bBrief').disabled = false; $('bBrief').textContent = "Los geht's"; show('brief');
 }
 $('bBrief').onclick = () => { audio(); if (!G.wait) { show('play'); return; } $('bBrief').disabled = true; $('bBrief').textContent = 'Warte auf Mitspieler …'; Net.act('r'); };
