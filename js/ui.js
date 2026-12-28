@@ -37,7 +37,7 @@ function drawWorld() {
   if (mode !== 'title' && mode !== 'friend') { const hurt = G.ships.filter(s => s.side === 1 && s.hp > 0 && s.hp < s.max * .9); for (const p of G.ports) if (p.own && !foes(p.own, 1) && !(p.side && G.out[p.side]) && hurt.some(s => Math.hypot(s.x - p.dx, s.y - p.dy) < 13)) mend(p, L, T); }
   // Eroberungskreis: an Häfen, die man einnehmen kann, sobald ein eigenes Schiff in der Nähe ist
   if (mode !== 'title' && mode !== 'friend') for (const p of G.ports) if (!p.side && (!p.own || foe(p.own)) && fleet(1).some(s => Math.hypot(s.x - p.dx, s.y - p.dy) < 13)) seize(p, L, T);
-  const tg = new Set(G.ships.filter(s => s.side === 1 && sel.has(s.id) && s.target).map(s => s.target)); for (const e of tg) ring(e, L, T, '#ff5a3c', e.tower ? 1.3 : 1.05);
+  const tg = new Set(G.ships.filter(s => s.side === 1 && sel.has(s.id) && s.target).map(s => s.target)); for (const e of tg) if (seen(e) || e.tower) ring(e, L, T, '#ff5a3c', e.tower ? 1.3 : 1.05);
   // Objekte und Schiffe nach Tiefe
   const dyn = []; for (const s of G.ships) if (seen(s)) dyn.push({ d: isoY(s.x, s.y), s }); for (const h of G.lv?.rule?.marks?.(G.aim) || []) if (!menu()) dyn.push({ d: isoY(h.x, h.y), h }); for (const c of G.crates) dyn.push({ d: isoY(c.x, c.y), c }); if (G.hoard) dyn.push({ d: isoY(G.hoard.x, G.hoard.y), h: G.hoard }); dyn.sort((a, b) => a.d - b.d);
   let k = 0; const flush = d => { while (k < dyn.length && dyn[k].d < d) drawDyn(dyn[k++], L, T); };

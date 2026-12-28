@@ -31,15 +31,15 @@ const setLevel1 = setLevel;
 setLevel = id => {
   setLevel1(id); const l = MAPS[id].level, c = chapterOf(l), box = $('levels'), title = $('kName'); if (title) title.hidden = c === 2;
   for (const b of $('chapters').children) { const on = +b.dataset.c === c; b.className = on ? 'on' : ''; b.setAttribute('aria-pressed', on); }
-  box.classList.toggle('ch2', c === 2); [...box.children].forEach((b, i) => { b.hidden = chapterOf(LEVELS[i]) !== c; }); const open = c === 1 || unlocked(l); $('kDuo').disabled = $('kSolo').disabled = !open; if (c === 1) return;
-  const name = document.createElement('h3'); name.textContent = l.no + '. ' + l.name;
-  box.replaceChildren(...chapter(2).map(q => { const b = document.createElement('button'), s = document.createElement('small'), ok = done().includes(q.id); b.type = 'button'; b.className = q.id === id ? 'on' : ''; b.setAttribute('aria-pressed', q.id === id); b.setAttribute('aria-label', 'Level ' + q.no + ', ' + q.name); s.textContent = ok ? (best()[q.id] ? '✓ ' + mmss(best()[q.id].t) : '✓') : unlocked(q) ? 'Offen' : 'Zu'; b.append(q.no, s); b.onclick = () => setLevel(q.id); return b; }), name);
+  [...box.children].forEach((b, i) => { b.hidden = chapterOf(LEVELS[i]) !== c; }); const open = c === 1 || unlocked(l); $('kDuo').disabled = $('kSolo').disabled = !open; if (c === 1) return;
+  const name = document.createElement('h3'); name.textContent = l.name;
+  box.replaceChildren(...chapter(2).map(q => { const b = document.createElement('button'), s = document.createElement('small'), ok = done().includes(q.id); b.type = 'button'; b.className = q.id === id ? 'on' : ''; b.disabled = !unlocked(q); b.setAttribute('aria-pressed', q.id === id); b.setAttribute('aria-label', 'Level ' + q.no + ', ' + q.name); s.textContent = ok ? (best()[q.id] ? '✓ ' + mmss(best()[q.id].t) : '✓') : unlocked(q) ? 'Offen' : 'Gesperrt'; b.append(q.no, s); b.onclick = () => setLevel(q.id); return b; }), name);
   $('kTip').textContent = open ? l.tip : 'Noch gesperrt: Schafft zuerst das Level davor.';
 };
 for (const b of $('chapters').children) b.onclick = () => { const L = chapter(+b.dataset.c); setLevel((L.find(l => unlocked(l) && !done().includes(l.id)) || L[0]).id); };
 
 /* ---------- Ende eines Levels ---------- */
-const END = { 1: 'Die Schwarze Flotte ist geschlagen. Doch der Heimweg ist weit, in Kapitel 2 geht es weiter.', 2: 'Die Armada ist besiegt, das Meer ist endgültig frei. Danke fürs Mitsegeln, Kapitäne!' };
+const END = { 1: 'Rabenklippe ist gefallen. Doch die Reste der Schwarzen Flotte sammeln sich, und der Heimweg ist weit. In Kapitel 2 geht es weiter.', 2: 'Die Armada ist besiegt, das Meer ist endgültig frei. Danke fürs Mitsegeln, Kapitäne!' };
 const won1 = HOOK.won;
 HOOK.won = (w, why) => {
   won1(w, why); const l = G.lv; if (!l) return; if (l.lost?.[why] && w !== 1) $('endP').textContent = l.lost[why]; if (w !== 1 || why !== 'goal') return;

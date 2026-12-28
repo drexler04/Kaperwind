@@ -38,7 +38,7 @@ const RULES = {
   escape: {
     start(a, l) { [1, 3].forEach((side, i) => fleet(side).forEach((s, k) => { const p = nearestSea(l.from[i][0] + k * 1.6, l.from[i][1] - k * 1.6); Object.assign(s, { x: p.x, y: p.y, a: -2.36, hp: s.max * l.hurt[G.diff] }); })); },
     tick(dt, a, l) {
-      for (const s of crew(1)) if (homes().some(p => dist(s, quay(p)) < 4)) { s.hp = 0; s.sink = 9; a.held++; tellAll('Ein Schiff ist in Sicherheit!', 'bell'); } else s.limp = .35 + .65 * s.hp / s.max; // angeschlagen heißt langsam
+      for (const s of crew(1)) if (homes().some(p => dist(s, quay(p)) < 4)) { s.hp = 0; s.sink = 9; a.held++; tellAll('Ein Schiff ist in Sicherheit!', 'bell'); } else s.limp = .24 + .34 * s.hp / s.max; // je mehr Schaden, desto langsamer
       a.foe = crew(1).length; return a.held >= l.aim.need || (a.held + a.foe < l.aim.need && 'sunk');
     },
     mate(side) {
