@@ -38,6 +38,16 @@ setLevel = id => {
 };
 for (const b of $('chapters').children) b.onclick = () => { const L = chapter(+b.dataset.c); setLevel((L.find(l => unlocked(l) && !done().includes(l.id)) || L[0]).id); };
 
+/* ---------- Übersicht: bester Sieg je Level ---------- */
+function chapterTable(box, c) {
+  const cell = (t, x) => { const e = document.createElement(t); e.textContent = x; return e; }, L = chapter(c), S = best(), all = L.map(l => S[l.id]).filter(Boolean), sum = k => all.reduce((a, r) => a + r[k], 0);
+  // Ein Haken ohne Werte: geschafft, bevor das Spiel Zeit und Stufe gespeichert hat
+  const row = q => { const r = S[q.id]; return [cell('dt', (q.no || LEVELS.indexOf(q) + 1) + '. ' + q.name), cell('dd', r ? mmss(r.t) : done().includes(q.id) ? '✓' : '–'), cell('dd', r ? GRADE[r.d] : '–'), cell('dd', r ? r.sunk : '–')]; };
+  box.replaceChildren(...['Level', 'Zeit', 'Stufe', 'Versenkt'].map((x, i) => cell(i ? 'dd' : 'dt', x)), ...L.flatMap(row), cell('dt', 'Gesamt'), cell('dd', all.length ? mmss(sum('t')) : '–'), cell('dd', ''), cell('dd', all.length ? sum('sunk') : '–'));
+}
+$('kStats').onclick = () => { for (const c of [1, 2]) chapterTable($('stats' + c), c); show('stats'); $('stats').scrollTop = 0; };
+$('sBack').onclick = () => show('camp');
+
 /* ---------- Ende eines Levels ---------- */
 const END = { 1: 'Rabenklippe ist gefallen. Doch die Reste der Schwarzen Flotte sammeln sich, und der Heimweg ist weit. In Kapitel 2 geht es weiter.', 2: 'Die Armada ist besiegt, das Meer ist endgültig frei. Danke fürs Mitsegeln, Kapitäne!' };
 const won1 = HOOK.won;
@@ -46,7 +56,5 @@ HOOK.won = (w, why) => {
   // Bestzeit merken: höhere Schwierigkeit zählt mehr als kürzere Zeit
   const r = { t: Math.round(G.len - G.t), d: G.diff, sunk: G.sunk[1] + G.sunk[3] }, s = best(), o = s[l.id]; if (!o || r.d > o.d || (r.d === o.d && r.t < o.t)) store.set('campStats', { ...s, [l.id]: r });
   const c = chapterOf(l), L = chapter(c); if (l !== L.at(-1) || (c === 1 && l.id !== 'k8')) return;
-  const cell = (t, x) => { const e = document.createElement(t); e.textContent = x; return e; }, S = best(), all = L.map(l => S[l.id]).filter(Boolean);
-  $('endT').textContent = 'Kapitel ' + c + ' geschafft!'; $('endP').textContent = END[c]; $('endS').className = 'many camp';
-  $('endS').replaceChildren(...['Level', 'Zeit', 'Stufe', 'Versenkt'].map((x, i) => cell(i ? 'dd' : 'dt', x)), ...L.flatMap(q => { const r = S[q.id]; return [cell('dt', (q.no || LEVELS.indexOf(q) + 1) + '. ' + q.name), cell('dd', r ? mmss(r.t) : '–'), cell('dd', r ? ['Leicht', 'Mittel', 'Schwer'][r.d] : '–'), cell('dd', r ? r.sunk : '–')]; }), cell('dt', 'Gesamt'), cell('dd', mmss(all.reduce((a, r) => a + r.t, 0))), cell('dd', ''), cell('dd', all.reduce((a, r) => a + r.sunk, 0)));
+  $('endT').textContent = 'Kapitel ' + c + ' geschafft!'; $('endP').textContent = END[c]; $('endS').className = 'many camp'; chapterTable($('endS'), c);
 };
