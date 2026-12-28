@@ -61,10 +61,11 @@
   <div id="fPick">
     <label for="nick">Dein Name</label><input id="nick" class="field" maxlength="12" autocomplete="nickname" placeholder="Kapitän">
     <div class="kinds" role="group" aria-label="Modus"><button data-k="duel">1 gegen 1</button><button data-k="team">2 gegen 2</button><button data-k="ffa">Jeder gegen jeden</button></div>
+    <div id="fDiff"><b>Computerstärke</b><div class="diff" role="group" aria-label="Computerstärke"><button data-d="0">Leicht</button><button data-d="1">Mittel</button><button data-d="2">Schwer</button></div></div>
     <button id="bHost" class="go">Spiel eröffnen</button>
     <form id="fJoin"><label for="code">Oder mit Code beitreten</label><div><input id="code" class="field" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD"><button class="go red">Beitreten</button></div></form>
   </div>
-  <div id="fWait" hidden><p id="fText"></p><output id="fCode"></output><button id="bInvite" class="go" hidden>Einladung senden</button><ol id="seats" hidden></ol><p id="fHow"></p><button id="bGo" class="go red" hidden>Runde starten</button></div>
+  <div id="fWait" hidden><p id="fText"></p><output id="fCode"></output><button id="bInvite" class="go" hidden>Einladung senden</button><ol id="seats" hidden></ol><div id="wDiff" hidden><b>Computerstärke</b><div class="diff" role="group" aria-label="Computerstärke"><button data-d="0">Leicht</button><button data-d="1">Mittel</button><button data-d="2">Schwer</button></div></div><p id="fHow"></p><button id="bGo" class="go red" hidden>Runde starten</button></div>
   <p id="fErr" role="alert"></p>
   <button id="bBack" class="plain">Zurück</button>
 </div></section>

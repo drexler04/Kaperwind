@@ -77,6 +77,8 @@ dl{margin:0 0 16px;display:grid;grid-template-columns:1fr auto auto;gap:5px 18px
 @media(max-height:700px) and (max-width:559px){#start h1{font-size:40px}#start .sheet{padding:14px 18px 16px}#start ul{gap:7px;margin-bottom:12px}#start .sheet p{font-size:16px;margin:4px 0 9px}#start li{font-size:15px;line-height:1.22}#start .go{height:48px}}
 .kinds{margin:10px 0}.kinds button{padding:0 4px;line-height:1.05}
 #seats{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:5px;text-align:left}#seats button{width:100%;min-height:44px;padding:6px 10px;display:flex;align-items:center;gap:10px;border:2px solid #b79a5e;border-radius:6px;background:#fff8e2;font-weight:700}#seats button.on{border-color:#1f5c96;box-shadow:0 0 0 2px #1f5c96}#seats i{width:18px;height:18px;border-radius:50%;border:2px solid #2b170a;flex:none}#seats small{margin-left:auto;font-size:14px;font-weight:500}#seats .bot{color:#7a6543}#seats b{display:block;font-size:15px;color:#6d1d12;margin-top:4px}
+#fDiff b,#wDiff b{display:block;margin-bottom:3px;text-align:left}#wDiff{margin-top:12px}
+@media(max-height:520px) and (min-width:560px){#fDiff:not([hidden]),#wDiff:not([hidden]){display:flex;align-items:center;gap:12px;margin:6px 0}#fDiff .diff,#wDiff .diff{flex:1;margin:0}#fDiff .diff button,#wDiff .diff button{height:36px}}
 dl.many{grid-template-columns:1fr auto auto auto;gap:5px 14px}dl.many dt{font-weight:700}
 @media(max-height:520px) and (min-width:560px){.kinds{margin:6px 0}.kinds button{height:36px}#start li:nth-child(1){display:flex}}
 #bInvite{margin-bottom:14px}
