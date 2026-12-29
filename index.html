@@ -6,7 +6,7 @@
 <meta name="claude:search" content="Seeschlacht-Spiel im Browser: ein Echtzeit-Strategiespiel mit Segelschiffen und Kanonen in isometrischer 90er-Jahre-Grafik. Man tippt Schiffe an, schickt sie übers Meer, erobert Häfen, baut neue Schiffe und zerstört in zehn Minuten die Kanonentürme des Computergegners. Eins gegen eins, zwei gegen zwei oder zu fünft jeder gegen jeden, gegen den Computer oder per Code mit Freunden. Für Handy und Computer.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700&family=Almendra:wght@700&display=swap">
-<link rel="stylesheet" href="css/spiel.css?v=23">
+<link rel="stylesheet" href="css/spiel.css?v=24">
 </head>
 <body>
 <canvas id="world"></canvas><canvas id="over"></canvas>
@@ -49,6 +49,7 @@
       <li><svg><use href="#i-gold"/></svg><span><b>Häfen erobern:</b> Dort ankern, bis die Flagge deine Farbe hat. Das bringt Gold. Eigene Häfen antippen, um sie auszubauen. Handelsschiffe kapern bringt Extragold. Nach zwei Minuten taucht die Schatzinsel auf.</span></li>
     </ul>
     <div id="diff" class="diff" role="group" aria-label="Schwierigkeit"><button data-d="0">Leicht</button><button data-d="1">Mittel</button><button data-d="2">Schwer</button></div>
+    <button id="sBoard" class="swt" type="button" role="switch" aria-checked="false"><svg><use href="#i-hook"/></svg><span><b>Entern</b><small>Schiffe kapern</small></span><em>Aus</em></button>
     <button id="bResumeR" class="go green" hidden></button>
     <button id="bStart" class="go">Gegen Computer</button>
     <button id="bFriend" class="go red">Mit Freunden</button>
@@ -62,10 +63,11 @@
     <label for="nick">Dein Name</label><input id="nick" class="field" maxlength="12" autocomplete="nickname" placeholder="Kapitän">
     <div class="kinds" role="group" aria-label="Modus"><button data-k="duel">1 gegen 1</button><button data-k="team">2 gegen 2</button><button data-k="ffa">Jeder gegen jeden</button></div>
     <div id="fDiff"><b>Computerstärke</b><div class="diff" role="group" aria-label="Computerstärke"><button data-d="0">Leicht</button><button data-d="1">Mittel</button><button data-d="2">Schwer</button></div></div>
+    <button id="fBoard" class="swt" type="button" role="switch" aria-checked="false"><svg><use href="#i-hook"/></svg><span><b>Entern</b><small>Schiffe kapern</small></span><em>Aus</em></button>
     <button id="bHost" class="go">Spiel eröffnen</button>
     <form id="fJoin"><label for="code">Oder mit Code beitreten</label><div><input id="code" class="field" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD"><button class="go red">Beitreten</button></div></form>
   </div>
-  <div id="fWait" hidden><p id="fText"></p><output id="fCode"></output><button id="bInvite" class="go" hidden>Einladung senden</button><ol id="seats" hidden></ol><div id="wDiff" hidden><b>Computerstärke</b><div class="diff" role="group" aria-label="Computerstärke"><button data-d="0">Leicht</button><button data-d="1">Mittel</button><button data-d="2">Schwer</button></div></div><p id="fHow"></p><button id="bGo" class="go red" hidden>Runde starten</button></div>
+  <div id="fWait" hidden><p id="fText"></p><output id="fCode"></output><button id="bInvite" class="go" hidden>Einladung senden</button><ol id="seats" hidden></ol><div id="wDiff" hidden><b>Computerstärke</b><div class="diff" role="group" aria-label="Computerstärke"><button data-d="0">Leicht</button><button data-d="1">Mittel</button><button data-d="2">Schwer</button></div></div><button id="wBoard" class="swt" type="button" role="switch" hidden aria-checked="false"><svg><use href="#i-hook"/></svg><span><b>Entern</b><small>Schiffe kapern</small></span><em>Aus</em></button><p id="fHow"></p><button id="bGo" class="go red" hidden>Runde starten</button></div>
   <p id="fErr" role="alert"></p>
   <button id="bBack" class="plain">Zurück</button>
 </div></section>
@@ -96,6 +98,7 @@
   <symbol id="i-gold" viewBox="0 0 24 24"><ellipse cx="12" cy="17" rx="9" ry="4.5" fill="#a8741c"/><ellipse cx="12" cy="14.5" rx="9" ry="4.5" fill="#f2c14a"/><ellipse cx="12" cy="11.5" rx="9" ry="4.5" fill="#a8741c"/><ellipse cx="12" cy="9" rx="9" ry="4.5" fill="#ffd868"/><ellipse cx="12" cy="9" rx="5.6" ry="2.6" fill="none" stroke="#b9842a" stroke-width="1.2"/></symbol>
   <symbol id="i-anchor" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="4.6" r="2.2"/><path d="M12 7v14M7.5 10.5h9M3.5 14c.6 4.300 4 7 8.500 7s7.900-2.700 8.500-7M3.500 14l-1 3M3.500 14l3 1.500M20.500 14l1 3M20.500 14l-3 1.500"/></g></symbol>
   <symbol id="i-cannon" viewBox="0 0 24 24"><path d="M3 11.500 18.500 5l2.300 5.200L6.500 17z" fill="currentColor"/><path d="m18 4 2-.8 3 6.800-2 .9z" fill="currentColor"/><circle cx="8.500" cy="17.500" r="4.300" fill="currentColor" stroke="#4a1710" stroke-width="1.400"/><circle cx="8.500" cy="17.500" r="1.300" fill="#4a1710"/></symbol>
+  <symbol id="i-hook" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"><circle cx="16.500" cy="4" r="2.200"/><path d="M16.500 6.500V15a5.500 5.500 0 0 1-11 0v-3.500M2.500 14.500l3-3.500 3.200 3"/></g></symbol>
   <symbol id="i-pause" viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z" fill="currentColor"/></symbol>
   <symbol id="i-sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/><path d="M15 9c1.500 1.700 1.500 4.300 0 6M17.800 6.500c3 3 3 8 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
   <symbol id="i-mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/><path d="m15.500 9.500 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
@@ -103,14 +106,15 @@
   <symbol id="i-tower" viewBox="0 0 24 24"><path d="M5 3h3v2.500h2.500V3h3v2.500H16V3h3v6l-2 2v10H7V11L5 9z" fill="currentColor"/><path d="M10.500 21v-4a1.500 1.500 0 0 1 3 0v4z" fill="#3a2413"/></symbol>
   <symbol id="i-target" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="6"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/></g></symbol>
 </svg>
-<script src="js/gfx.js?v=23"></script>
-<script src="js/world.js?v=23"></script>
-<script src="js/levels.js?v=23"></script>
-<script src="js/levels2.js?v=23"></script>
-<script src="js/game.js?v=23"></script>
-<script src="js/rules2.js?v=23"></script>
-<script src="js/net.js?v=23"></script>
-<script src="js/ui.js?v=23"></script>
-<script src="js/ui2.js?v=23"></script>
+<script src="js/gfx.js?v=24"></script>
+<script src="js/world.js?v=24"></script>
+<script src="js/levels.js?v=24"></script>
+<script src="js/levels2.js?v=24"></script>
+<script src="js/game.js?v=24"></script>
+<script src="js/board.js?v=24"></script>
+<script src="js/rules2.js?v=24"></script>
+<script src="js/net.js?v=24"></script>
+<script src="js/ui.js?v=24"></script>
+<script src="js/ui2.js?v=24"></script>
 </body>
 </html>

@@ -13,5 +13,6 @@ Schwierigkeit messen (nachgestellter Spieler mit Markt-Strategie, Computer als P
 - `js/levels.js`: Levels der Kampagne (Karte, Ziel, Überfälle)
 - `js/levels2.js`, `js/rules2.js`, `js/ui2.js`: Kapitel 2 der Kampagne (Level 9 bis 18), Karten, Regeln und Anzeige
 - `js/game.js`: Spielregeln und Computergegner
+- `js/board.js`: Entern, zuschaltbar (`G.board`). In der Kampagne schaltet es ein Level mit `board: true` ein
 - `js/net.js`: Mehrspieler (WebRTC über [PeerJS](https://peerjs.com), MIT-Lizenz)
 - `js/ui.js`: Darstellung, Touch-Steuerung, Ton
