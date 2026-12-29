@@ -36,7 +36,7 @@ function ply(s, dt) {
     if (ok && (s.calm < TRADE.rest || (s.hp < s.max * .6 && dist(s, dockOf(p)) < 4))) { head(s, p, dt); return; } s.flee = s.leg = null; s.path = [];
   }
   if (!s.to) return; const p = G.ports.find(p => p.id === s.to), open = canTrade(side, p);
-  if (!open && !s.shut) { s.shut = 1; tell(side, p.name + ' ist verloren, dein Händler wartet daheim', 'low'); } if (open) s.shut = 0;
+  if (!open && !s.shut) { s.shut = 1; tell(side, 'Zielhafen verloren, Händler wartet daheim', 'low'); } if (open) s.shut = 0;
   if (open && !s.load && at(p)) { s.load = fare(side, p); s.from = p.id; }
   head(s, s.load || !open ? home : p, dt);
 }
