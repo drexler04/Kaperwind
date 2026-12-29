@@ -15,6 +15,7 @@ Schwierigkeit messen (nachgestellter Spieler mit Markt-Strategie, Computer als P
 - `js/game.js`: Spielregeln und Computergegner
 - `js/board.js`: Entern, zuschaltbar (`G.board`). In der Kampagne schaltet es ein Level mit `board: true` ein
 - `js/trade.js`, `js/ui3.js`: Handel (Händler, Routen, Kai), zuschaltbar (`G.trade`), und Abwracken
+- `js/scenarios.js`, `js/ui4.js`: Szenarien (Verzeichnis und Anleitung für neue, Auswahlmenü, persönliche Bestenliste)
 - `js/team.js`: feste Teams der Kampagne zu zweit (Link mit acht Zeichen, gemeinsamer Stand auf beiden Handys)
 - `js/net.js`: Mehrspieler (WebRTC über [PeerJS](https://peerjs.com), MIT-Lizenz)
 - `js/ui.js`: Darstellung, Touch-Steuerung, Ton

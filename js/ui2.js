@@ -52,7 +52,7 @@ $('sBack').onclick = () => show('camp');
 const END = { 1: 'Rabenklippe ist gefallen. Doch die Reste der Schwarzen Flotte sammeln sich, und der Heimweg ist weit. In Kapitel 2 geht es weiter.', 2: 'Die Armada ist besiegt, das Meer ist endgültig frei. Danke fürs Mitsegeln, Kapitäne!' };
 const won1 = HOOK.won;
 HOOK.won = (w, why) => {
-  won1(w, why); const l = G.lv; if (!l) return; if (l.lost?.[why] && w !== 1) $('endP').textContent = l.lost[why]; if (w !== 1 || why !== 'goal') return;
+  won1(w, why); const l = G.lv; if (!l) return; if (l.lost?.[why] && w !== 1) $('endP').textContent = l.lost[why]; if (w !== 1 || why !== 'goal' || G.sc) return;
   // Bestzeit merken: höhere Schwierigkeit zählt mehr als kürzere Zeit
   const r = { t: Math.round(G.len - G.t), d: G.diff, sunk: G.sunk[1] + G.sunk[3] }, s = best(), o = s[l.id]; if (!o || r.d > o.d || (r.d === o.d && r.t < o.t)) store.set('campStats', { ...s, [l.id]: r });
   const c = chapterOf(l), L = chapter(c); if (l !== L.at(-1) || (c === 1 && l.id !== 'k8')) return;
