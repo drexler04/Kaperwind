@@ -141,7 +141,7 @@ function searchPath(a, b) {
 
 /* Karte wechseln */
 function loadMap(kind) {
-  if (MAP === kind) return; MAP = kind; const M = MAPS[kind]; N = M.n; MIRROR = kind !== 'ffa' && !M.level; let p = 0;
+  if (MAP === kind) return; MAP = kind; const M = MAPS[kind]; N = M.n; MIRROR = M.scenario ? !!M.mirror : kind !== 'ffa' && !M.level; let p = 0;
   ISLES = M.isles.map(i => i.id ? { ...i, name: i.name || (i.side ? HOMES[i.side - 1] : HAVENS[p++]) } : i);
   makeField(); settle(); makeSurf(); makePass(); dropChunks(0); HOOK.map?.();
 }
