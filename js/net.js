@@ -39,14 +39,31 @@ const Net = (() => {
       finally { clearInterval(look); }
     }
   }
+  // Kommen die Handys nicht direkt zueinander, leitet ein Server die verschlüsselten Daten weiter (TURN). Open Relay ist kostenlos,
+  // Adresse und Schlüssel sind dort für alle veröffentlicht: https://www.metered.ca/tools/openrelay/ . Der Zugang gilt einen Tag.
+  const RELAY = { host: 'staticauth.openrelay.metered.ca', key: 'openrelayprojectsecret' };
+  async function servers() {
+    const stun = { urls: 'stun:stun.l.google.com:19302' }, R = window.KAPER_RELAY || RELAY;
+    try {
+      const E = new TextEncoder(), username = Math.floor(Date.now() / 1000) + 86400 + ':kaperwind', k = await crypto.subtle.importKey('raw', E.encode(R.key), { name: 'HMAC', hash: 'SHA-1' }, false, ['sign']);
+      const credential = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign('HMAC', k, E.encode(username)))));
+      return [stun, { urls: R.urls || ['turn:' + R.host + ':80', 'turn:' + R.host + ':443', 'turns:' + R.host + ':443?transport=tcp'], username, credential }];
+    } catch { return [stun]; }
+  }
+  // Gastgeber: zeigt, dass gerade jemand beitritt, und ob es klappt
+  function knock(k) {
+    if (started) return; const n = attempt, tell = t => { if (n === attempt && !started) $('fHow').textContent = t; };
+    tell('Jemand will beitreten. Verbinde die Handys …');
+    const late = setTimeout(() => tell('Jemand wollte beitreten, aber die Handys kommen nicht zueinander. Lass das Spiel offen und versucht es noch einmal.'), 14000); k.on('open', () => { clearTimeout(late); tell(''); });
+  }
   async function openPeer(c, r) {
-    await script('js/lib/peerjs.min.js');
-    const peer = r === 'h' ? new Peer('kaperwind-' + c.toLowerCase(), window.KAPER_PEER || {}) : new Peer(window.KAPER_PEER || {}), conns = new Map(); let shut = false;
+    const [iceServers] = await Promise.all([servers(), script('js/lib/peerjs.min.js')]), opt = { config: { iceServers }, ...window.KAPER_PEER };
+    const peer = r === 'h' ? new Peer('kaperwind-' + c.toLowerCase(), opt) : new Peer(opt), conns = new Map(); let shut = false;
     const use = k => { conns.set(k.peer, k); k.on('data', d => { if (r === 'h') receive(d, k.peer); else receive(d, num(d?.me)); }); k.on('close', () => { if (!shut && conns.get(k.peer) === k) { conns.delete(k.peer); receive({ bye: 2 }, k.peer); } }); };
     try {
       await timeout(new Promise((ok, no) => { peer.on('open', ok); peer.on('error', no); }), 15000).catch(e => { throw e.message === 'timeout' ? new Error('dienst') : e; });
       peer.on('disconnected', () => { if (!shut && !peer.destroyed) setTimeout(() => { try { if (!shut) peer.reconnect(); } catch {} }, 1500); });
-      if (r === 'h') peer.on('connection', k => k.on('open', () => use(k)));
+      if (r === 'h') peer.on('connection', k => { knock(k); k.on('open', () => use(k)); });
       else use(await reach(peer, 'kaperwind-' + c.toLowerCase()));
     } catch (e) { shut = true; peer.destroy(); throw e; }
     return { send(s, seats) { for (const [id, k] of conns) { if (!k.open || k.bufferSize > 15) continue; if (!seats || s.bye) k.send(s); else if (seats[id]) k.send({ ...s, me: seats[id] }); else if (s.free === 0) k.send({ full: 1 }); } }, close() { shut = true; setTimeout(() => peer.destroy(), 250); } };
@@ -66,7 +83,7 @@ const Net = (() => {
   }
   function fail(why) {
     if (started) return; leave(); $('fPick').hidden = false; $('fWait').hidden = true;
-    err({ room: 'Hier klappt die Verbindung nicht. Ihr müsst alle bei Claude angemeldet sein und Zugriff auf diese Seite haben.', none: 'Unter diesem Code wartet gerade niemand. Prüfe den Code und ob das Spiel beim Freund noch offen ist.', full: 'Dieses Spiel ist voll oder läuft schon.', bye: 'Der Gastgeber hat das Spiel geschlossen.', dienst: 'Der Dienst, der die Handys verbindet, antwortet gerade nicht. Versucht es in ein paar Minuten noch einmal.', direkt: 'Spiel gefunden, aber die Handys kommen nicht direkt zueinander. Schaltet VPN aus, nutzt kein Gäste-WLAN oder verbindet euch über den Hotspot eines Handys.' }[why] || 'Keine Verbindung. Prüfe das Internet und versucht es noch einmal.');
+    err({ room: 'Hier klappt die Verbindung nicht. Ihr müsst alle bei Claude angemeldet sein und Zugriff auf diese Seite haben.', none: 'Unter diesem Code wartet gerade niemand. Prüfe den Code und ob das Spiel beim Freund noch offen ist.', full: 'Dieses Spiel ist voll oder läuft schon.', bye: 'Der Gastgeber hat das Spiel geschlossen.', dienst: 'Der Dienst, der die Handys verbindet, antwortet gerade nicht. Versucht es in ein paar Minuten noch einmal.', direkt: 'Spiel gefunden, aber die Handys kommen nicht zueinander. Schaltet VPN aus oder verbindet euch über den Hotspot eines Handys.' }[why] || 'Keine Verbindung. Prüfe das Internet und versucht es noch einmal.');
   }
   function leave() {
     attempt++; if (link) { link.send({ bye: 1 }, role === 'h' ? {} : null); link.close(); } link = role = null; started = false; $('lost').hidden = true; HOOK.tell = HOOK.shot = null;
