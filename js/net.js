@@ -162,11 +162,11 @@ const Net = (() => {
     if (!MAPS[m.md] || !Array.isArray(m.s) || !Array.isArray(m.y)) return;
     if (m.n !== round) {
       if (m.f) return; round = m.n; me = int(seat, 2, MAPS[m.md].seats); started = true; ended = 0; cmds = []; lastBeat = 0;
-      store.set('crew', { code, at: Date.now() });
+      const was = store.get('crew', null), B = was?.code === code && Array.isArray(was.grp) ? was.grp : []; store.set('crew', { code, at: Date.now(), grp: B }); // Gruppe B gilt nach dem Wiedereinstieg weiter
       const nm = Array.isArray(m.nm) ? m.nm.map(nick) : [], n = MAPS[m.md].seats, sw = s => (MAPS[m.md].mode || m.md) === 'team' ? ((s - 1) ^ (me - 1)) + 1 : s === me ? 1 : s === 1 ? me : s, tab = f => [0, ...Array.from({ length: n }, (_, i) => f(i + 1))];
       // Bei jedem gegen jeden behält jeder seine echte Farbe, damit man sich absprechen kann
       begin(null, 'guest', { kind: m.md, board: !!m.bd, diff: Array.isArray(m.g) ? int(m.g[3], 0, 2) : undefined, names: tab(s => nm[sw(s)] || ''), look: tab(s => m.md === 'ffa' ? sw(s) : s) });
-      G.ships = []; G.ports.forEach(p => { p.side = flip(p.side); p.own = flip(p.own); }); G.towers.forEach(t => { t.side = flip(t.side); t.home = flip(t.home); }); seen = 0; apply(m, true); pick(fleet(1).map(s => s.id)); const f = focus(); if (f) { cam.x = isoX(f.x, f.y); cam.y = isoY(f.x, f.y); }
+      G.ships = []; G.ports.forEach(p => { p.side = flip(p.side); p.own = flip(p.own); }); G.towers.forEach(t => { t.side = flip(t.side); t.home = flip(t.home); }); seen = 0; apply(m, true); for (const s of fleet(1)) if (B.includes(s.id)) s.grp = 'B'; pick('all'); const f = focus(); if (f) { cam.x = isoX(f.x, f.y); cam.y = isoY(f.x, f.y); }
       if (m.br && G.lv) { G.wait = { ready: [], t: 0 }; openBrief(); return; } say(m.md === 'ffa' ? 'Anker lichten! Deine Farbe ist ' + COLNAME[me] : 'Verbunden. Anker lichten!' + (G.board ? ' Entern ist an' : '')); return;
     }
     apply(m, false);
@@ -181,7 +181,7 @@ const Net = (() => {
       ids.add(id); let s = G.ships.find(s => s.id === id);
       if (!s) { const type = KEYS[ty]; if (!type || hp <= 0 || !(side >= (type === 'trader' ? 0 : 1) && side <= G.P || type === 'convoy')) continue; s = { id, type, side: flip(side), x: num(x), y: num(y), a: num(a), v: 0, hp, max: type === 'queen' && G.lv?.boss ? G.lv.boss[G.diff] : TYPES[type].hp, path: [], target: null, sink: 0, ph: Math.random() * 6 }; G.ships.push(s); fresh.push(s); }
       if (s.hp > 0 && hp <= 0) { HOOK.sound('boom', s); for (let i = 0; i < 8; i++) smoke(s.x + rnd(-.4, .4), s.y + rnd(-.4, .4), rnd(.1, .8), i % 2 ? 'smoke' : 'fire', rnd(.6, 1.4)); }
-      s.tx = num(x); s.ty = num(y); s.ta = num(a); s.v = num(v); s.hp = num(hp); s.o = o; if (G.board && s.side !== flip(side)) { s.side = flip(side); s.target = s.prey = null; s.path = []; }
+      s.tx = num(x); s.ty = num(y); s.ta = num(a); s.v = num(v); s.hp = num(hp); s.o = o; if (G.board && s.side !== flip(side)) { s.side = flip(side); s.grp = G.grips.find(g => g.e === s)?.by[0]?.grp; s.target = s.prey = null; s.path = []; }
     }
     G.ships = G.ships.filter(s => ids.has(s.id) || (s.hp <= 0 && s.sink < 3)); if (!first) fresh.forEach(s => s.side === 1 && HOOK.born(s));
     m.w.forEach((h, i) => { const t = G.towers[i]; if (!t) return; if (t.hp > 0 && h <= 0 && !first) { HOOK.sound('boom', t, 1.4); for (let j = 0; j < 14; j++) smoke(t.x + rnd(-.5, .5), t.y + rnd(-.5, .5), rnd(0, 1.1), j % 3 ? 'smoke' : 'fire', rnd(.8, 2)); } if (free || !t.port || t.side !== 1) t.hp = num(h); });

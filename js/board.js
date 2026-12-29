@@ -60,11 +60,11 @@ function boardTick(dt) {
     const all = [g.e, ...g.by]; if (g.e.hp <= 0 || !g.by.length) { G.grips.splice(G.grips.indexOf(g), 1); all.forEach(s => { s.prey = null; }); if (g.e.hp > 0) { g.e.safe = BOARD.safe; tell(g.e.side, 'Der Angreifer ist versenkt, deine ' + TYPES[g.e.type].name + ' ist frei', 'bell'); } continue; }
     berth(g, dt); all.forEach(s => { s.calm = 0; }); boardFx(g, dt); // im Kampf wird nicht repariert
     if ((g.t += dt / BOARD.time * g.by.length) < 1) continue;
-    G.grips.splice(G.grips.indexOf(g), 1); const won = Math.random() < boardOdds(g.by, g.e); all.forEach(s => { s.prey = null; s.re = 1.5; }); if (won) capture(g.e, g.by[0].side); else repel(g);
+    G.grips.splice(G.grips.indexOf(g), 1); const won = Math.random() < boardOdds(g.by, g.e); all.forEach(s => { s.prey = null; s.re = 1.5; }); if (won) capture(g.e, g.by[0]); else repel(g);
   }
 }
-function capture(e, side) {
-  const old = e.side, name = TYPES[e.type].name; e.side = side; e.hp = Math.max(e.hp, e.max * BOARD.left); e.safe = BOARD.safe; e.path = []; for (const k of ['fix', 'goal', 'escort', 'post', 'hunt', 'no', 'target']) e[k] = null;
+function capture(e, by) {
+  const side = by.side, old = e.side, name = TYPES[e.type].name; e.side = side; e.hp = Math.max(e.hp, e.max * BOARD.left); e.safe = BOARD.safe; e.grp = by.grp; e.path = []; for (const k of ['fix', 'goal', 'escort', 'post', 'hunt', 'no', 'target']) e[k] = null;
   for (const s of G.ships) { if (s.target === e && !foes(s.side, side)) { s.target = null; s.path = []; } if (s.prey === e && !foes(s.side, side)) s.prey = null; }
   G.sunk[side]++; G.pts[side] += Math.round(TYPES[e.type].cost / 3); // Punkte wie fürs Versenken, statt Gold gibt es das Schiff
   for (const s of sides()) if (s === side) tell(s, name + ' gekapert! Bring sie zum Reparieren in den Hafen', 'coin'); else if (s === old) tell(s, 'Deine ' + name + ' wurde gekapert!', 'low'); else if (!foes(s, side)) tell(s, 'Dein Team hat eine ' + name + ' gekapert', 'bell');

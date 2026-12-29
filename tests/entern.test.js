@@ -51,3 +51,9 @@ for (const kind of ['duel', 'team', 'ffa']) test('Computerpartie mit Entern läu
   while (!G.over && k++ < 13000) { T.tick(.05); n = Math.max(n, G.grips.length); for (const g of G.grips) { assert.ok(g.by.length > 0 && g.by.length < 3); assert.ok(g.by.every(s => s.side !== g.e.side && Number.isFinite(s.x + s.y + s.a))); } if (k === 3000) { const d = JSON.stringify(T.saveGame()); assert.ok(JSON.parse(d).board); } }
   assert.ok(G.over); assert.ok(n > 0, 'es wurde geentert');
 });
+test('ein gekapertes Schiff kommt in die Gruppe des Enterers, Gruppen überstehen das Speichern', () => {
+  for (const grp of ['B', undefined]) {
+    const T = load(.01), [a, e] = sea(T, [['frigate', 1, 25, 39], ['sloop', 2, 27, 41, .2]]); a.grp = grp; e.grp = grp ? undefined : 'B'; assert.equal(T.orderBoard([a], e), 'ok'); run(T, 30, () => e.side === 1);
+    assert.equal(e.side, 1); assert.equal(e.grp, grp); T.newGame(1, JSON.parse(JSON.stringify(T.saveGame()))); assert.deepEqual([...T.game().ships].map(s => s.grp), [grp, grp]);
+  }
+});
