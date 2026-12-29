@@ -8,7 +8,7 @@ const Net = (() => {
   const r2 = v => Math.round(v * 100) / 100, num = v => typeof v === 'number' && isFinite(v) ? v : 0, int = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(num(v))));
   const pack = v => Array.isArray(v) ? v.map(pack) : r2(v), nums = v => Array.isArray(v) ? v.slice(0, 20).map(nums) : num(v); // Zusatzwerte der Levelregeln
   const nick = s => String(s ?? '').replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 12), myName = () => nick($('nick').value) || 'Kapitän';
-  const err = t => { $('fErr').textContent = t; };
+  const err = t => { $('fErr').textContent = t; if (t) $('fErr').scrollIntoView({ block: 'nearest' }); };
   let link = null, role = null, code = '', heard = 0, started = false, sendT = 0, beat = 0, attempt = 0, round = 0, sent = 0, events = [], evNo = 0;
   let members = new Map(), left = new Set(), lobby = 'duel', seatSel = 0, again = 0;                    // Gastgeber
   let me = 0, cmds = [], cmdNo = 0, seen = 0, ended = 0, lastBeat = 0, askedAgain = 0;  // Gast
@@ -69,7 +69,7 @@ const Net = (() => {
     } catch (e) { shut = true; peer.destroy(); throw e; }
     return { send(s, seats) { for (const [id, k] of conns) { if (!k.open || k.bufferSize > 15) continue; if (!seats || s.bye) k.send(s); else if (seats[id]) k.send({ ...s, me: seats[id] }); else if (s.free === 0) k.send({ full: 1 }); } }, close() { shut = true; setTimeout(() => peer.destroy(), 250); } };
   }
-  async function connect(r, c, k = kind) {
+  async function connect(r, c, k = kind, own = false) { // own: selbst gewählter Code, er wird nie still gegen einen anderen getauscht
     leave(); const id = ++attempt, team = Team.is(c); role = r; code = c; lobby = k; err('');
     $('fPick').hidden = true; $('fWait').hidden = false; for (const i of ['bInvite', 'seats', 'wDiff', 'wBoard', 'wTrade', 'bGo', 'fTeam', 'bNew']) $(i).hidden = true; $('fHow').textContent = $('fCode').textContent = $('fCode').className = ''; $('fText').textContent = r === 'h' ? 'Hafen wird vorbereitet …' : team ? 'Suche ' + mate(c) + ' …' : 'Suche das Spiel ' + c + ' …';
     try {
@@ -78,7 +78,7 @@ const Net = (() => {
       else setTimeout(() => { if (id === attempt && !heard) fail('none'); }, 15000);
       pulse();
     } catch (e) {
-      if (id !== attempt) return; if (r === 'h' && e?.type === 'unavailable-id') { if (team) connect('g', c, k); else host(lobby); return; }
+      if (id !== attempt) return; if (r === 'h' && e?.type === 'unavailable-id') { if (team) connect('g', c, k); else if (own) fail('taken'); else host(lobby); return; }
       // Der Platz des Teams war belegt, aber niemand antwortet: Der andere ist gerade gegangen, oder der Vermittler hält den Platz noch eine Weile frei
       if (team && r === 'g' && Date.now() < until && (e?.type === 'peer-unavailable' || e?.message === 'still')) { setTimeout(() => { if (id === attempt) connect('h', c, k); }, 1000); return; }
       fail(['room', 'dienst', 'direkt'].includes(e?.message) ? e.message : e?.type === 'peer-unavailable' || e?.message === 'still' ? 'none' : 'net');
@@ -86,7 +86,7 @@ const Net = (() => {
   }
   function fail(why) {
     if (started) return; leave(); $('fPick').hidden = false; $('fWait').hidden = true; if (Team.is(code)) { $('code').value = code; if (why === 'none') why = 'mate'; }
-    err({ mate: 'Dein Freund ist gerade nicht erreichbar. Tippt beide noch einmal auf euren Link.', own: 'Euer Spiel ist auf diesem Handy schon in einem anderen Tab offen. Spiel dort weiter oder schließ ihn.', room: 'Hier klappt die Verbindung nicht. Ihr müsst alle bei Claude angemeldet sein und Zugriff auf diese Seite haben.', none: 'Unter diesem Code wartet gerade niemand. Prüfe den Code und ob das Spiel beim Freund noch offen ist.', full: 'Dieses Spiel ist voll oder läuft schon.', bye: 'Der Gastgeber hat das Spiel geschlossen.', dienst: 'Der Dienst, der die Handys verbindet, antwortet gerade nicht. Versucht es in ein paar Minuten noch einmal.', direkt: 'Spiel gefunden, aber die Handys kommen nicht zueinander. Seid ihr im selben WLAN, schaltet auf einem Handy das WLAN aus und nutzt dort mobile Daten.' }[why] || 'Keine Verbindung. Prüfe das Internet und versucht es noch einmal.');
+    err({ taken: 'Der Code ' + code + ' ist gerade belegt. Nimm einen anderen, oder warte eine Minute, falls es dein letztes Spiel war.', mate: 'Dein Freund ist gerade nicht erreichbar. Tippt beide noch einmal auf euren Link.', own: 'Euer Spiel ist auf diesem Handy schon in einem anderen Tab offen. Spiel dort weiter oder schließ ihn.', room: 'Hier klappt die Verbindung nicht. Ihr müsst alle bei Claude angemeldet sein und Zugriff auf diese Seite haben.', none: 'Unter diesem Code wartet gerade niemand. Prüfe den Code und ob das Spiel beim Freund noch offen ist.', full: 'Dieses Spiel ist voll oder läuft schon.', bye: 'Der Gastgeber hat das Spiel geschlossen.', dienst: 'Der Dienst, der die Handys verbindet, antwortet gerade nicht. Versucht es in ein paar Minuten noch einmal.', direkt: 'Spiel gefunden, aber die Handys kommen nicht zueinander. Seid ihr im selben WLAN, schaltet auf einem Handy das WLAN aus und nutzt dort mobile Daten.' }[why] || 'Keine Verbindung. Prüfe das Internet und versucht es noch einmal.');
   }
   function leave() {
     attempt++; if (link) { link.send({ bye: 1 }, role === 'h' ? {} : null); link.close(); } link = role = null; started = false; $('lost').hidden = true; HOOK.tell = HOOK.shot = null;
@@ -265,9 +265,10 @@ const Net = (() => {
   function wire() {
     const open = () => { $('fPick').hidden = false; $('fWait').hidden = true; err(''); show('friend'); };
     $('nick').value = nick(store.get('name', '')); $('nick').onchange = () => store.set('name', nick($('nick').value));
-    $('bFriend').onclick = () => { audio(); open(); }; $('bHost').onclick = () => { audio(); host(); }; $('kDuo').onclick = () => duoGame(campLv); $('bNew').onclick = () => { const l = Team.state(code).lv; leave(); duoGame(l || campLv, true); }; $('bTeam').onclick = () => { const t = Team.last(); if (t) join(t.code); }; $('bGo').onclick = () => { if (members.size) startRound(); };
+    $('bFriend').onclick = () => { audio(); open(); }; $('bHost').onclick = () => { audio(); const c = clean($('code').value); $('code').blur(); if (!c) host(); else if (c.length === 4) connect('h', c, kind, true); else err('Zum Eröffnen braucht dein Code genau vier Zeichen. Leer gelassen, wählt das Spiel einen.'); }; $('kDuo').onclick = () => duoGame(campLv); $('bNew').onclick = () => { const l = Team.state(code).lv; leave(); duoGame(l || campLv, true); }; $('bTeam').onclick = () => { const t = Team.last(); if (t) join(t.code); }; $('bGo').onclick = () => { if (members.size) startRound(); };
     $('code').oninput = e => { e.target.value = clean(e.target.value); };
-    $('fJoin').onsubmit = e => { e.preventDefault(); audio(); const c = clean($('code').value); $('code').blur(); if (Team.is(c)) join(c); else if (c.length !== 4) err('Der Code hat vier oder acht Zeichen.'); else connect('g', c); };
+    $('fJoin').onsubmit = e => { e.preventDefault(); $('code').blur(); }; // Eingabetaste schließt nur die Tastatur, denn das Feld gilt für beide Knöpfe
+    $('bJoin').onclick = () => { audio(); const c = clean($('code').value); $('code').blur(); if (Team.is(c)) join(c); else if (c.length !== 4) err(c ? 'Der Code hat vier oder acht Zeichen.' : 'Gib zuerst den Code deines Freundes ein.'); else connect('g', c); };
     $('bBack').onclick = () => { if (!$('fWait').hidden && Team.is(code)) { leave(); if (origin === 'camp') openCamp(); else show('title'); return; } const waiting = !$('fWait').hidden, camp = role === 'h' && MAPS[lobby].level; leave(); if (camp) show('camp'); else if (waiting) open(); else show('title'); };
     $('bRetry').onclick = () => { if (Team.is(code)) { join(code); return; } show('friend'); connect('g', code); };
     $('bLost').onclick = () => { store.set('crew', null); leave(); demo(); show('title'); };
