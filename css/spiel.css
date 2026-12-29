@@ -116,3 +116,13 @@ dl.camp{font-size:14px;gap:3px 9px}
 .swt{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;margin:0 0 12px;padding:4px 10px;border:2px solid #7d5719;border-radius:6px;text-align:left;line-height:1.1}.swt svg{color:#6d1d12}.swt b,.swt small{display:block}.swt small{font-size:14px;margin-top:2px}
 .swt em{margin-left:auto;flex:none;width:62px;padding:5px 0;border-radius:15px;background:#b79f72;color:#3a2413;font-style:normal;font-weight:700;text-align:center}.swt[aria-checked=true] em{background:#2b5522;color:#fff6dc}#wBoard{margin-top:12px}
 @media(max-height:520px) and (min-width:560px){.swt{min-height:38px;margin-bottom:8px}.swt svg{width:20px;height:20px}}
+
+/* Handel und Abwracken */
+.swts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}.swts .swt{margin:0;padding:4px 7px;gap:7px}.swts .swt em{width:46px}.swts .swt svg{display:none}.swts:has(.swt[hidden]){display:none}#wBoard{margin-top:0}
+#yard button[hidden]{display:none}.trade #yard,#works.trade{grid-template-columns:repeat(4,minmax(0,1fr))}#bar.trade{grid-template-columns:minmax(0,1fr) 72px}.trade #yard,#works.trade{gap:4px}.trade #yard button{font-size:13px}.trade #bFire{font-size:13px}
+#cards b.H{border-radius:50%}#cards b.full{background:#ffd868}
+#ship{position:fixed;left:calc(64px + var(--sl));right:calc(64px + var(--sr));bottom:calc(168px + var(--sb));max-width:320px;margin:auto;padding:5px 6px 5px 11px;display:flex;align-items:center;gap:8px;line-height:1.15}
+#ship p{margin:0;flex:1}#ship b,#ship small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#ship small{font-size:14px;color:#ffd868}
+#shipX{flex:none;width:104px;min-height:44px;padding:2px 6px;border-radius:5px;font-size:14px;font-weight:700;line-height:1.1;background:linear-gradient(#7c4c29,#54301a);border:2px solid #7d5719}#shipX.ask{background:linear-gradient(#c4472f,#8a2214)}#shipX.no{opacity:.6}
+#bAlarm{position:fixed;left:50%;top:calc(186px + var(--st));transform:translateX(-50%);min-height:44px;width:max-content;max-width:92vw;padding:6px 14px;border-radius:6px;background:linear-gradient(#c4472f,#8a2214);border:2px solid var(--brass);font-weight:700}
+@media(max-height:520px) and (min-width:560px){#ship{bottom:calc(88px + var(--sb))}#bar.trade{grid-template-columns:minmax(0,1fr) 270px 74px}#bAlarm{top:calc(100px + var(--st))}.swts{margin-bottom:8px}}
