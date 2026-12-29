@@ -1,6 +1,6 @@
 // Szenarien (js/scenarios.js): Verzeichnis, Regeln, Bestenliste. Aufruf: node --test tests/*.test.js
 const test = require('node:test'), assert = require('node:assert'), fs = require('node:fs'), vm = require('node:vm'), path = require('node:path');
-const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), code = [...read('index.html').matchAll(/<script src="([^"?]+)\?v=\d+"/g)].map(m => m[1]).filter(f => !/js\/(net|ui)/.test(f)).map(read).join('\n');
+const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), code = [...read('index.html').matchAll(/<script src="([^"?]+)\?v=\d+"/g)].map(m => m[1]).filter(f => !/js\/(net|ui)/.test(f)).map(read).join('\n') + '\n' + read('tests/probe-szenarien.js');
 function load() {
   const mem = {}, ctx = vm.createContext({ console, store: { get: (k, d) => mem[k] === undefined ? d : JSON.parse(mem[k]), set: (k, v) => { mem[k] = JSON.stringify(v); } } }); let s = 7; ctx.rand = () => (s = (s * 16807) % 2147483647) / 2147483647;
   vm.runInContext('Math.random = rand;' + code + ';globalThis.T = { SCENARIOS, LEVELS, MAPS, TYPES, WORKS, RULES, Scores, addScenario, newGame, saveGame, tick, build, spawn, finish, game: () => G };', ctx); return ctx.T;
