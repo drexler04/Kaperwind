@@ -256,14 +256,15 @@ function begin(d, net = null, opt = { kind, board }) { newGame(d?.diff ?? opt.di
 const running = () => ['play', 'pause', 'brief'].includes(mode) && !G.net && !G.over;
 function keep() { if (running()) store.set('round', { at: Date.now(), g: saveGame() }); }
 const kept = () => { const r = store.get('round', null); return r?.g && MAPS[r.g.mode] && Date.now() - r.at < 2592e5 ? r.g : null; };
-function offer() { const g = kept(); $('bResumeR').hidden = !g; if (g) $('bResumeR').textContent = 'Fortsetzen · ' + (MAPS[g.mode].level?.name || { duel: '1 gegen 1', team: '2 gegen 2', ffa: 'Zu fünft' }[g.mode]); }
+function offer() { const g = kept(); $('bResumeR').hidden = !g; if (g) $('bResumeR').textContent = 'Fortsetzen · ' + (MAPS[g.mode].level?.name || { duel: '1 gegen 1', team: '2 gegen 2', ffa: 'Zu fünft' }[g.mode]);
+  const t = Team.last(), l = t && Math.max(0, LEVELS.findIndex(l => l.id === t.lv)); $('bTeam').hidden = !t; if (t) $('bTeam').textContent = 'Weiter ' + (t.mate ? 'mit ' + t.mate : 'zu zweit') + ' · Level ' + (l + 1); }
 $('bResumeR').onclick = () => { audio(); try { begin(kept()); $('bPause').click(); } catch { store.set('round', null); demo(); show('title'); } };
 addEventListener('pagehide', keep);
 // Zurück-Geste am Handy (Wischen vom Rand): öffnet im Spiel die Pause, statt die Seite zu schließen
 function guard() { try { if (!history.state?.kw) history.pushState({ kw: 1 }, ''); } catch {} }
 addEventListener('popstate', () => { if (mode === 'play') $('bPause').click(); });
 $('bStart').onclick = () => { audio(); begin(); }; const toTitle = () => { if (G.net === 'guest') store.set('crew', null); const l = G.lv && G.net !== 'guest'; Net.leave(); demo(); if (l) openCamp(); else show('title'); }; $('bLeave').onclick = toTitle;
-$('bAgain').onclick = () => { const k = G.lv && (G.won && nextLevel()?.id || G.lv.id); if (Net.on && G.net === 'host' && G.P > 2) Net.rematch(k || undefined); else if (k && !G.net) { const next = k !== G.lv.id; begin(null, null, { kind: k }); if (next) openBrief(); } else if (Net.on && G.net) { $('bAgain').textContent = 'Warte auf deinen Freund …'; $('bAgain').disabled = true; Net.rematch(); } else toTitle(); };
+$('bAgain').onclick = () => { if (G.back) { Net.join(G.back); return; } const k = G.lv && (G.won && nextLevel()?.id || G.lv.id); if (Net.on && G.net === 'host' && G.P > 2) Net.rematch(k || undefined); else if (k && !G.net) { const next = k !== G.lv.id; begin(null, null, { kind: k }); if (next) openBrief(); } else if (Net.on && G.net) { $('bAgain').textContent = 'Warte auf deinen Freund …'; $('bAgain').disabled = true; Net.rematch(); } else toTitle(); };
 $('bPause').onclick = () => { if (mode === 'play' && !G.over) { $('pauseG').hidden = !G.lv; if (G.lv) $('pauseG').textContent = 'Auftrag: ' + G.lv.goal; $('pauseT').textContent = G.net ? 'Kurs halten!' : 'Pause'; $('pauseP').hidden = !G.net; $('pauseP').textContent = G.P > 2 ? (G.net === 'host' ? 'Das Spiel läuft weiter. Gehst du, endet es für alle.' : 'Das Spiel läuft weiter. Gehst du, übernimmt der Computer deine Flotte.') : 'Gegen einen Freund läuft das Spiel weiter.'; show(G.net ? 'menu' : 'pause'); } }; $('bResume').onclick = () => { audio(); show('play'); }; $('bQuit').onclick = () => { if (G.net && G.P > 2) toTitle(); else if (G.net === 'guest') { Net.act('q'); show('play'); } else finish(2, 'quit'); };
 $('bSound').onclick = () => { mute = !mute; store.set('mute', mute); if (!ac) audio(); if (master) master.gain.value = mute ? 0 : .7; snd(); }; const snd = () => $('uSound').setAttribute('href', mute ? '#i-mute' : '#i-sound'); snd();
 const DIFFS = document.querySelectorAll('.diff button'), setDiff = d => { diff = d; store.set('diff', d); for (const b of DIFFS) { b.className = +b.dataset.d === d ? 'on' : ''; b.setAttribute('aria-pressed', +b.dataset.d === d); } }; for (const b of DIFFS) b.onclick = () => setDiff(+b.dataset.d); setDiff([0, 1, 2].includes(diff) ? diff : 0);
@@ -279,10 +280,10 @@ function openBrief() {
 }
 $('bBrief').onclick = () => { audio(); if (!G.wait) { show('play'); return; } $('bBrief').disabled = true; $('bBrief').textContent = 'Warte auf Mitspieler …'; Net.act('r'); };
 let campLv = LEVELS[0].id; const done = () => { const d = store.get('camp', []); return Array.isArray(d) ? d : []; };
-const nextLevel = () => LEVELS[LEVELS.indexOf(G.lv) + 1], isOpen = i => !i || window.KAPER_ALL || done().includes(LEVELS[i - 1].id);
+const nextLevel = () => LEVELS[LEVELS.indexOf(G.lv) + 1], isOpen = i => !i || window.KAPER_ALL || done().includes(LEVELS[i - 1].id) || Team.opened(LEVELS[i - 1].id);
 // stats: bester Sieg je Level, höhere Schwierigkeit zählt mehr als kürzere Zeit
 const stats = () => { const s = store.get('campStats', {}); return s && typeof s === 'object' ? s : {}; }, clock = t => Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'), GRADE = ['Leicht', 'Mittel', 'Schwer'];
-function campDone(id, r) { if (!done().includes(id)) store.set('camp', [...done(), id]); const s = stats(), o = s[id]; if (!o || r.d > o.d || (r.d === o.d && r.t < o.t)) store.set('campStats', { ...s, [id]: r }); }
+function campDone(id, r) { Net.won(id, r); if (!done().includes(id)) store.set('camp', [...done(), id]); const s = stats(), o = s[id]; if (!o || r.d > o.d || (r.d === o.d && r.t < o.t)) store.set('campStats', { ...s, [id]: r }); }
 // Kampagnenende: Gesamtauswertung statt der Tabelle des letzten Levels
 function finale() {
   const cell = (t, x) => { const e = document.createElement(t); e.textContent = x; return e; }, s = stats(), all = LEVELS.map(l => s[l.id]).filter(Boolean);

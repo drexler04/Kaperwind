@@ -6,7 +6,7 @@
 <meta name="claude:search" content="Seeschlacht-Spiel im Browser: ein Echtzeit-Strategiespiel mit Segelschiffen und Kanonen in isometrischer 90er-Jahre-Grafik. Man tippt Schiffe an, schickt sie übers Meer, erobert Häfen, baut neue Schiffe und zerstört in zehn Minuten die Kanonentürme des Computergegners. Eins gegen eins, zwei gegen zwei oder zu fünft jeder gegen jeden, gegen den Computer oder per Code mit Freunden. Für Handy und Computer.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700&family=Almendra:wght@700&display=swap">
-<link rel="stylesheet" href="css/spiel.css?v=28">
+<link rel="stylesheet" href="css/spiel.css?v=29">
 </head>
 <body>
 <canvas id="world"></canvas><canvas id="over"></canvas>
@@ -50,6 +50,7 @@
     </ul>
     <div id="diff" class="diff" role="group" aria-label="Schwierigkeit"><button data-d="0">Leicht</button><button data-d="1">Mittel</button><button data-d="2">Schwer</button></div>
     <button id="sBoard" class="swt" type="button" role="switch" aria-checked="false"><svg><use href="#i-hook"/></svg><span><b>Entern</b><small>Schiffe kapern</small></span><em>Aus</em></button>
+    <button id="bTeam" class="go green" hidden></button>
     <button id="bResumeR" class="go green" hidden></button>
     <button id="bStart" class="go">Gegen Computer</button>
     <button id="bFriend" class="go red">Mit Freunden</button>
@@ -65,9 +66,9 @@
     <div id="fDiff"><b>Computerstärke</b><div class="diff" role="group" aria-label="Computerstärke"><button data-d="0">Leicht</button><button data-d="1">Mittel</button><button data-d="2">Schwer</button></div></div>
     <button id="fBoard" class="swt" type="button" role="switch" aria-checked="false"><svg><use href="#i-hook"/></svg><span><b>Entern</b><small>Schiffe kapern</small></span><em>Aus</em></button>
     <button id="bHost" class="go">Spiel eröffnen</button>
-    <form id="fJoin"><label for="code">Oder mit Code beitreten</label><div><input id="code" class="field" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD"><button class="go red">Beitreten</button></div></form>
+    <form id="fJoin"><label for="code">Oder mit Code beitreten</label><div><input id="code" class="field" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD"><button class="go red">Beitreten</button></div></form>
   </div>
-  <div id="fWait" hidden><p id="fText"></p><output id="fCode"></output><button id="bInvite" class="go" hidden>Einladung senden</button><ol id="seats" hidden></ol><div id="wDiff" hidden><b>Computerstärke</b><div class="diff" role="group" aria-label="Computerstärke"><button data-d="0">Leicht</button><button data-d="1">Mittel</button><button data-d="2">Schwer</button></div></div><button id="wBoard" class="swt" type="button" role="switch" hidden aria-checked="false"><svg><use href="#i-hook"/></svg><span><b>Entern</b><small>Schiffe kapern</small></span><em>Aus</em></button><p id="fHow"></p><button id="bGo" class="go red" hidden>Runde starten</button></div>
+  <div id="fWait" hidden><p id="fText"></p><output id="fCode"></output><p id="fTeam" hidden></p><button id="bInvite" class="go" hidden>Einladung senden</button><ol id="seats" hidden></ol><div id="wDiff" hidden><b>Computerstärke</b><div class="diff" role="group" aria-label="Computerstärke"><button data-d="0">Leicht</button><button data-d="1">Mittel</button><button data-d="2">Schwer</button></div></div><button id="wBoard" class="swt" type="button" role="switch" hidden aria-checked="false"><svg><use href="#i-hook"/></svg><span><b>Entern</b><small>Schiffe kapern</small></span><em>Aus</em></button><p id="fHow"></p><button id="bNew" class="plain" hidden>Mit jemand anderem spielen</button><button id="bGo" class="go red" hidden>Runde starten</button></div>
   <p id="fErr" role="alert"></p>
   <button id="bBack" class="plain">Zurück</button>
 </div></section>
@@ -106,15 +107,16 @@
   <symbol id="i-tower" viewBox="0 0 24 24"><path d="M5 3h3v2.500h2.500V3h3v2.500H16V3h3v6l-2 2v10H7V11L5 9z" fill="currentColor"/><path d="M10.500 21v-4a1.500 1.500 0 0 1 3 0v4z" fill="#3a2413"/></symbol>
   <symbol id="i-target" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="6"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/></g></symbol>
 </svg>
-<script src="js/gfx.js?v=28"></script>
-<script src="js/world.js?v=28"></script>
-<script src="js/levels.js?v=28"></script>
-<script src="js/levels2.js?v=28"></script>
-<script src="js/game.js?v=28"></script>
-<script src="js/board.js?v=28"></script>
-<script src="js/rules2.js?v=28"></script>
-<script src="js/net.js?v=28"></script>
-<script src="js/ui.js?v=28"></script>
-<script src="js/ui2.js?v=28"></script>
+<script src="js/gfx.js?v=29"></script>
+<script src="js/world.js?v=29"></script>
+<script src="js/levels.js?v=29"></script>
+<script src="js/levels2.js?v=29"></script>
+<script src="js/game.js?v=29"></script>
+<script src="js/board.js?v=29"></script>
+<script src="js/rules2.js?v=29"></script>
+<script src="js/team.js?v=29"></script>
+<script src="js/net.js?v=29"></script>
+<script src="js/ui.js?v=29"></script>
+<script src="js/ui2.js?v=29"></script>
 </body>
 </html>
