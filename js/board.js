@@ -12,13 +12,13 @@ const boardOdds = (by, e) => { const a = by.reduce((n, s) => n + might(s), 0) **
 const boardersOf = (e, side) => G.ships.filter(s => s.prey === e && s.hp > 0 && !foes(s.side, side));
 // Höchstens zwei Schiffe je Team legen an, die nahen und großen zuerst
 function pickBoarders(ships, e) {
-  const free = ships.filter(s => s.hp > 0 && MEN[s.type] && !gripOf(s)), busy = free.length ? boardersOf(e, free[0].side).filter(s => !free.includes(s)).length : 2;
+  const free = ships.filter(s => s.hp > 0 && MEN[s.type] && TYPES[s.type].balls && !gripOf(s)), busy = free.length ? boardersOf(e, free[0].side).filter(s => !free.includes(s)).length : 2;
   return free.sort((a, b) => dist(a, e) - might(a) / 15 - dist(b, e) + might(b) / 15).slice(0, Math.max(0, 2 - busy));
 }
 function orderBoard(ships, e) {
   if (!ships.length || !boardable(e, ships[0].side)) return 'no'; const go = pickBoarders(ships, e); if (!go.length) return 'full';
   for (const s of fleet(ships[0].side)) if (s.target === e) { s.target = null; s.path = []; } // sonst versenken sie die Beute
-  for (const s of ships) if (go.includes(s)) { s.prey = e; s.target = null; s.path = []; s.repath = 0; s.goal = null; } else if (s.prey === e && !gripOf(s)) s.prey = null;
+  for (const s of ships) if (go.includes(s)) { s.prey = e; s.target = s.back = null; s.path = []; s.repath = 0; s.goal = null; } else if (s.prey === e && !gripOf(s)) s.prey = null;
   return 'ok';
 }
 // Das eigene Team schießt nicht von selbst auf ein Schiff, das gleich geentert wird
@@ -40,7 +40,7 @@ function grapple(s, e) {
   let g = G.grips.find(g => g.e === e); if (g) { if (g.by.length > 1) { s.prey = null; return; } g.by.push(s); }
   else {
     g = { e, by: [s], t: 0 }; G.grips.push(g); e.target = e.prey = null; e.path = []; e.off = null;
-    tell(s.side, 'Die Enterhaken sitzen! Haltet durch', 'bell'); tell(e.side, 'Deine ' + TYPES[e.type].name + ' wird geentert! Versenke den Angreifer', 'low');
+    tell(s.side, 'Die Enterhaken sitzen! Haltet durch', 'bell'); tell(e.side, yourShip(e.type) + ' wird geentert! Versenke den Angreifer', 'low');
   }
   s.path = []; s.target = null; for (const k of G.ships) if (k.target === e && !foes(k.side, s.side)) { k.target = null; k.path = []; }
 }
@@ -57,21 +57,21 @@ function boardTick(dt) {
   for (const s of G.ships) if (s.safe > 0) s.safe -= dt;
   for (const g of [...G.grips]) {
     const first = g.by[0]; g.by = g.by.filter(s => s.hp > 0); if (g.by[0] !== first) g.side = -g.side;
-    const all = [g.e, ...g.by]; if (g.e.hp <= 0 || !g.by.length) { G.grips.splice(G.grips.indexOf(g), 1); all.forEach(s => { s.prey = null; }); if (g.e.hp > 0) { g.e.safe = BOARD.safe; tell(g.e.side, 'Der Angreifer ist versenkt, deine ' + TYPES[g.e.type].name + ' ist frei', 'bell'); } continue; }
+    const all = [g.e, ...g.by]; if (g.e.hp <= 0 || !g.by.length) { G.grips.splice(G.grips.indexOf(g), 1); all.forEach(s => { s.prey = null; }); if (g.e.hp > 0) { g.e.safe = BOARD.safe; tell(g.e.side, 'Der Angreifer ist versenkt, ' + yourShip(g.e.type).replace('D', 'd') + ' ist frei', 'bell'); } continue; }
     berth(g, dt); all.forEach(s => { s.calm = 0; }); boardFx(g, dt); // im Kampf wird nicht repariert
     if ((g.t += dt / BOARD.time * g.by.length) < 1) continue;
     G.grips.splice(G.grips.indexOf(g), 1); const won = Math.random() < boardOdds(g.by, g.e); all.forEach(s => { s.prey = null; s.re = 1.5; }); if (won) capture(g.e, g.by[0]); else repel(g);
   }
 }
 function capture(e, by) {
-  const side = by.side, old = e.side, name = TYPES[e.type].name; e.side = side; e.hp = Math.max(e.hp, e.max * BOARD.left); e.safe = BOARD.safe; e.grp = by.grp; e.path = []; for (const k of ['fix', 'goal', 'escort', 'post', 'hunt', 'no', 'target']) e[k] = null;
+  const side = by.side, old = e.side, name = TYPES[e.type].name; e.side = side; e.hp = Math.max(e.hp, e.max * BOARD.left); e.safe = BOARD.safe; e.grp = isMerchant(e) ? undefined : by.grp; e.path = []; for (const k of ['to', 'flee', 'back', 'leg', 'fix', 'goal', 'escort', 'post', 'hunt', 'no', 'target']) e[k] = null;
   for (const s of G.ships) { if (s.target === e && !foes(s.side, side)) { s.target = null; s.path = []; } if (s.prey === e && !foes(s.side, side)) s.prey = null; }
   G.sunk[side]++; G.pts[side] += Math.round(TYPES[e.type].cost / 3); // Punkte wie fürs Versenken, statt Gold gibt es das Schiff
-  for (const s of sides()) if (s === side) tell(s, name + ' gekapert! Bring sie zum Reparieren in den Hafen', 'coin'); else if (s === old) tell(s, 'Deine ' + name + ' wurde gekapert!', 'low'); else if (!foes(s, side)) tell(s, 'Dein Team hat eine ' + name + ' gekapert', 'bell');
+  for (const s of sides()) if (s === side) tell(s, name + (isMerchant(e) ? ' gekapert! Gib ihm einen Zielhafen' : ' gekapert! Bring sie zum Reparieren in den Hafen'), 'coin'); else if (s === old) tell(s, yourShip(e.type) + ' wurde gekapert!', 'low'); else if (!foes(s, side)) tell(s, 'Dein Team hat ' + (isMerchant(e) ? 'einen ' : 'eine ') + name + ' gekapert', 'bell');
 }
 function repel(g) {
   g.e.safe = BOARD.safe; for (const s of g.by) { s.hp = Math.max(1, s.hp - s.max * BOARD.hurt); s.hit = .25; s.safe = 3; }
-  for (const k of new Set(g.by.map(s => s.side))) tell(k, 'Entern gescheitert, die Seile sind gerissen', 'low'); tell(g.e.side, 'Deine ' + TYPES[g.e.type].name + ' hat die Enterer abgewehrt', 'bell');
+  for (const k of new Set(g.by.map(s => s.side))) tell(k, 'Entern gescheitert, die Seile sind gerissen', 'low'); tell(g.e.side, yourShip(g.e.type) + ' hat die Enterer abgewehrt', 'bell');
 }
 // Musketenrauch über den Decks, auf jedem Handy selbst gerechnet
 function boardFx(g, dt) { if (Math.random() < dt * 9) { const s = g.by[Math.random() * g.by.length | 0], k = Math.random(); smoke(s.x + (g.e.x - s.x) * k + rnd(-.25, .25), s.y + (g.e.y - s.y) * k + rnd(-.25, .25), rnd(.3, .6), Math.random() < .5 ? 'flash' : 'puff', rnd(.15, .5)); HOOK.sound('clash', g.e); } }

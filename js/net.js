@@ -71,7 +71,7 @@ const Net = (() => {
   }
   async function connect(r, c, k = kind) {
     leave(); const id = ++attempt, team = Team.is(c); role = r; code = c; lobby = k; err('');
-    $('fPick').hidden = true; $('fWait').hidden = false; for (const i of ['bInvite', 'seats', 'wDiff', 'wBoard', 'bGo', 'fTeam', 'bNew']) $(i).hidden = true; $('fHow').textContent = $('fCode').textContent = $('fCode').className = ''; $('fText').textContent = r === 'h' ? 'Hafen wird vorbereitet …' : team ? 'Suche ' + mate(c) + ' …' : 'Suche das Spiel ' + c + ' …';
+    $('fPick').hidden = true; $('fWait').hidden = false; for (const i of ['bInvite', 'seats', 'wDiff', 'wBoard', 'wTrade', 'bGo', 'fTeam', 'bNew']) $(i).hidden = true; $('fHow').textContent = $('fCode').textContent = $('fCode').className = ''; $('fText').textContent = r === 'h' ? 'Hafen wird vorbereitet …' : team ? 'Suche ' + mate(c) + ' …' : 'Suche das Spiel ' + c + ' …';
     try {
       const l = await (inArtifact() ? openRoom : openPeer)(c, r); if (id !== attempt) { l.close(); return; } link = l;
       if (r === 'h') { $('fText').textContent = pair() ? 'Warte auf deinen Freund. Dein Code:' : 'Gib den anderen diesen Code:'; $('fCode').textContent = c; $('bInvite').textContent = 'Einladung senden'; $('bInvite').hidden = inArtifact(); $('fHow').textContent = inArtifact() ? 'Die anderen öffnen dieselbe Seite, tippen auf „Mit Freunden“ und geben den Code ein. Lass das Spiel solange offen.' : 'Kehre nach dem Verschicken gleich hierher zurück. Das Spiel muss offen bleiben.'; if (team) waiting(); showSeats(); }
@@ -120,10 +120,10 @@ const Net = (() => {
   const seatMap = () => Object.fromEntries([...members].map(([id, m]) => [id, m.seat]));
   const names = () => { const n = Array(MAPS[lobby].seats + 1).fill(''); n[1] = myName(); for (const m of members.values()) n[m.seat] = m.name; return n; };
   // Bis zum Start hält ein eigener Takt die Lobby aktuell
-  function pulse() { if (!link || started) return; link.send(role === 'h' ? { lob: lobby, d: diff, bd: board ? 1 : 0, nm: names(), free: seatsLeft().length, b: ++beat } : { hi: 1, name: myName(), b: ++sent, ...(Team.is(code) ? { tm: Team.state(code), dv: device() } : {}) }, role === 'h' ? seatMap() : null); if (role === 'g' && heard && performance.now() - heard > 25000) fail('bye'); }
+  function pulse() { if (!link || started) return; link.send(role === 'h' ? { lob: lobby, d: diff, bd: board ? 1 : 0, td: trade ? 1 : 0, nm: names(), free: seatsLeft().length, b: ++beat } : { hi: 1, name: myName(), b: ++sent, ...(Team.is(code) ? { tm: Team.state(code), dv: device() } : {}) }, role === 'h' ? seatMap() : null); if (role === 'g' && heard && performance.now() - heard > 25000) fail('bye'); }
   setInterval(pulse, 600);
   function showSeats(list = names(), mine = 1) {
-    const n = MAPS[lobby] ? MAPS[lobby].seats : 0, team = lobby === 'team'; if (!n) return; $('wBoard').hidden = role !== 'h' || !!MAPS[lobby].level; $('seats').hidden = pair(); if (pair()) return; const rows = team ? [['Team 1', 1, 3], ['Team 2', 2, 4]] : [['', 1, 2, 3, 4, 5].slice(0, n + 1)];
+    const n = MAPS[lobby] ? MAPS[lobby].seats : 0, team = lobby === 'team'; if (!n) return; $('wBoard').hidden = $('wTrade').hidden = role !== 'h' || !!MAPS[lobby].level; $('seats').hidden = pair(); if (pair()) return; const rows = team ? [['Team 1', 1, 3], ['Team 2', 2, 4]] : [['', 1, 2, 3, 4, 5].slice(0, n + 1)];
     $('seats').replaceChildren(...rows.flatMap(([t, ...s]) => [...(t ? [Object.assign(document.createElement('b'), { textContent: t })] : []), ...s.map(k => {
       const li = document.createElement('li'), b = document.createElement('button'), i = document.createElement('i'), sp = document.createElement('span'), sm = document.createElement('small'), name = nick(list[k]);
       i.style.background = COL[k]; sp.textContent = k === mine ? name + ' (du)' : name || 'Computer'; sm.textContent = HOMES[k - 1]; b.className = (name ? '' : 'bot') + (seatSel === k ? ' on' : ''); b.type = 'button'; b.append(i, sp, sm); b.disabled = role !== 'h' || k === 1; b.onclick = () => swapSeats(k); li.append(b); return li;
@@ -137,23 +137,24 @@ const Net = (() => {
     lobby = k; const crewed = Team.is(code) && MAPS[k].level; duo = !!members.size; if (crewed && duo) Team.pick(code, k, Team.state(code).d, [...members.values()][0].name);
     round++; started = true; events = []; left = new Set(); const nm = names(), human = new Set([1, ...[...members.values()].map(m => m.seat)]);
     const fresh = MAPS[k].level && G?.lv !== MAPS[k].level || (MAPS[k].level && round === 1);
-    begin(null, 'host', { kind: lobby, board, diff: crewed ? Team.state(code).d : undefined, names: nm, bots: nm.map((_, i) => i).filter(i => i && !human.has(i)) });
-    HOOK.tell = (side, t, s) => { if (!G.bot[side]) event('m', side, t, s || 0); }; HOOK.shot = (s, e, n) => event('s', s.id, e.id, n); if (fresh && members.size) { G.wait = { ready: [], t: 0 }; openBrief(); } else say((pair() && members.size ? 'Dein Freund ist da. Anker lichten!' : 'Anker lichten!') + (G.board ? ' Entern ist an' : ''));
+    begin(null, 'host', { kind: lobby, board, trade, diff: crewed ? Team.state(code).d : undefined, names: nm, bots: nm.map((_, i) => i).filter(i => i && !human.has(i)) });
+    HOOK.tell = (side, t, s) => { if (!G.bot[side]) event('m', side, t, s || 0); }; HOOK.shot = (s, e, n) => event('s', s.id, e.id, n); if (fresh && members.size) { G.wait = { ready: [], t: 0 }; openBrief(); } else say((pair() && members.size ? 'Dein Freund ist da. Anker lichten!' : 'Anker lichten!') + extras());
   }
+  const extras = () => G.board && G.trade ? ' Entern und Handel sind an' : G.board ? ' Entern ist an' : G.trade ? ' Handel ist an' : '';
   function event(...a) { events.push([++evNo, now, ...a]); }
   function snapshot() {
     events = events.filter(e => now - e[1] < (e[2] === 'm' ? 2.5 : 1.2)).slice(-40);
     const acks = Array(G.P + 1).fill(0); for (const m of members.values()) acks[m.seat] = m.ack; const guest = s => s !== 1 && !G.bot[s];
-    const S = { n: round, md: G.map, ...(G.board ? { bd: 1, j: G.grips.map(g => [g.e.id, r2(g.t), ...g.by.map(s => s.id)]), js: G.ships.filter(s => s.safe > 0).map(s => s.id) } : {}), g: G.aim ? [G.aim.held, r2(G.aim.t), G.aim.foe, G.diff, G.aim.x ? pack(G.aim.x) : 0] : 0, b: ++beat, br: G.wait ? 1 : 0, free: G.over ? 0 : seatsLeft().length, nm: G.names, t: r2(G.t), y: sides().map(s => [Math.floor(G.gold[s]), r2(G.cool[s]), acks[s], Math.floor(G.pts[s]), G.sunk[s], G.razed[s], guest(s) ? G.queue[s].map(q => [KEYS.indexOf(q.type), r2(q.t)]) : 0]),
+    const S = { n: round, md: G.map, ...(G.board ? { bd: 1, j: G.grips.map(g => [g.e.id, r2(g.t), ...g.by.map(s => s.id)]), js: G.ships.filter(s => s.safe > 0).map(s => s.id) } : {}), ...(G.trade ? { td: 1, mt: G.ships.filter(s => isMerchant(s) && s.hp > 0).map(s => [s.id, G.ports.findIndex(p => p.id === s.to), s.load || 0]) } : {}), cf: G.ships.filter(s => s.hp > 0 && guest(s.side) && s.calm < TRADE.peace).map(s => s.id), g: G.aim ? [G.aim.held, r2(G.aim.t), G.aim.foe, G.diff, G.aim.x ? pack(G.aim.x) : 0] : 0, b: ++beat, br: G.wait ? 1 : 0, free: G.over ? 0 : seatsLeft().length, nm: G.names, t: r2(G.t), y: sides().map(s => [Math.floor(G.gold[s]), r2(G.cool[s]), acks[s], Math.floor(G.pts[s]), G.sunk[s], G.razed[s], guest(s) ? G.queue[s].map(q => [KEYS.indexOf(q.type), r2(q.t)]) : 0]),
       s: G.ships.map(s => [s.id, KEYS.indexOf(s.type), s.side, r2(s.x), r2(s.y), r2(s.a % 6.283185), r2(s.v), Math.ceil(s.hp), guest(s.side) ? (s.prey ? 'e' + s.prey.id : s.target ? s.target.id : s.path.length ? 'm' : 0) : 0]),
-      w: G.towers.map(t => Math.ceil(t.hp)), o: G.ports.map(p => [p.own, p.by || 0, r2(p.cap), p.m, p.w]), x: G.crates.map(c => [r2(c.x), r2(c.y), Math.ceil(c.t)]), h: G.hoard ? [r2(G.hoard.x), G.hoard.r, r2(G.hoard.cap), G.hoard.by] : 0, e: events.map(([n, , ...a]) => [n, ...a]), f: G.over ? G.res : 0 };
+      w: G.towers.map(t => Math.ceil(t.hp)), o: G.ports.map(p => [p.own, p.by || 0, r2(p.cap), p.m, p.w, p.k]), x: G.crates.map(c => [r2(c.x), r2(c.y), Math.ceil(c.t)]), h: G.hoard ? [r2(G.hoard.x), G.hoard.r, r2(G.hoard.cap), G.hoard.by] : 0, e: events.map(([n, , ...a]) => [n, ...a]), f: G.over ? G.res : 0 };
     while (S.e.length && new Blob([JSON.stringify(S)]).size > 3600) S.e.splice(0, 4); return S; // der Raum erlaubt 4 KiB
   }
   function receive(m, from) {
     if (!m || typeof m !== 'object' || !role) return; if (role === 'h') { fromGuest(m, from); return; }
     if (m.full || m.own) { fail(m.own ? 'own' : 'full'); return; }
     if (m.bye) { store.set('crew', null); if (!started) fail('bye'); else over(); return; }
-    heard = performance.now(); if (m.tm && Team.is(code)) Team.absorb(code, m.tm); if (from) { if (m.n) fromHost(m, from); else if (m.lob && !started) { if (!MAPS[m.lob]) { $('fText').textContent = 'Dein Spiel ist veraltet. Bitte lade die Seite neu.'; return; } lobby = m.lob; $('fText').textContent = pair() ? 'Verbunden. Gleich geht es los.' : 'Du bist an Bord. Der Gastgeber startet die Runde.'; $('fHow').textContent = MAPS[m.lob].level ? '' : (!pair() && GRADE[m.d] ? 'Computerstärke: ' + GRADE[m.d] + ' · ' : '') + 'Entern: ' + (m.bd ? 'an' : 'aus'); showSeats(Array.isArray(m.nm) ? m.nm : [], from); } }
+    heard = performance.now(); if (m.tm && Team.is(code)) Team.absorb(code, m.tm); if (from) { if (m.n) fromHost(m, from); else if (m.lob && !started) { if (!MAPS[m.lob]) { $('fText').textContent = 'Dein Spiel ist veraltet. Bitte lade die Seite neu.'; return; } lobby = m.lob; $('fText').textContent = pair() ? 'Verbunden. Gleich geht es los.' : 'Du bist an Bord. Der Gastgeber startet die Runde.'; $('fHow').textContent = MAPS[m.lob].level ? '' : (!pair() && GRADE[m.d] ? 'Computerstärke: ' + GRADE[m.d] + ' · ' : '') + 'Entern: ' + (m.bd ? 'an' : 'aus') + ' · Handel: ' + (m.td ? 'an' : 'aus'); showSeats(Array.isArray(m.nm) ? m.nm : [], from); } }
   }
   // Gegenüber ist weg: Runde beenden oder am Ende nur noch zum Hauptmenü
   function over() { const c = Team.is(code) ? code : null; gone(); if (c) { G.back = c; $('bAgain').textContent = 'Weiter mit ' + mate(c); $('bLeave').hidden = false; if (mode !== 'end') $('endP').textContent = mate(c).replace(/^d/, 'D').replace('Deinen', 'Dein') + ' ist weg. Ihr könnt dieses Level zusammen neu starten.'; } }
@@ -176,7 +177,7 @@ const Net = (() => {
     if (k === 'm') { const s = ships(a); if (s.length) orderMove(s, Math.max(2, Math.min(N - 2, num(b))), Math.max(2, Math.min(N - 2, num(c)))); }
     else if (k === 'a') { const e = enemiesOf(side).find(e => e.id === b); if (e) orderAttack(ships(a), e); }
     else if (k === 'e') { const e = G.ships.find(e => e.id === b); if (e) orderBoard(ships(a), e); }
-    else if (k === 'b' && KEYS[a]) build(side, KEYS[a]); else if (k === 'u') upgrade(side, G.ports[int(a, 0, G.ports.length - 1)], Object.keys(WORKS)[int(b, 0, 2)]); else if (k === 'f') broadside(side, fleet(side)); else if (k === 'q' && G.P === 2) finish(1, 'quit');
+    else if (k === 'b' && KEYS[a]) build(side, KEYS[a]); else if (k === 'u') upgrade(side, G.ports[int(a, 0, G.ports.length - 1)], Object.keys(WORKS)[int(b, 0, 3)]); else if (k === 't') orderRoute(side, ships(a), G.ports[int(b, 0, G.ports.length - 1)]); else if (k === 'x') scrap(side, G.ships.find(s => s.id === a)); else if (k === 'f') broadside(side, fleet(side)); else if (k === 'q' && G.P === 2) finish(1, 'quit');
   }
 
   /* ---- Gast: Stand übernehmen und Seiten so tauschen, dass er selbst Seite 1 ist ---- */
@@ -188,10 +189,10 @@ const Net = (() => {
       const was = store.get('crew', null), B = was?.code === code && Array.isArray(was.grp) ? was.grp : []; store.set('crew', { code, at: Date.now(), grp: B }); // Gruppe B gilt nach dem Wiedereinstieg weiter
       const nm = Array.isArray(m.nm) ? m.nm.map(nick) : [], n = MAPS[m.md].seats, sw = s => (MAPS[m.md].mode || m.md) === 'team' ? ((s - 1) ^ (me - 1)) + 1 : s === me ? 1 : s === 1 ? me : s, tab = f => [0, ...Array.from({ length: n }, (_, i) => f(i + 1))];
       // Bei jedem gegen jeden behält jeder seine echte Farbe, damit man sich absprechen kann
-      begin(null, 'guest', { kind: m.md, board: !!m.bd, diff: Array.isArray(m.g) ? int(m.g[3], 0, 2) : undefined, names: tab(s => nm[sw(s)] || ''), look: tab(s => m.md === 'ffa' ? sw(s) : s) });
+      begin(null, 'guest', { kind: m.md, board: !!m.bd, trade: !!m.td, diff: Array.isArray(m.g) ? int(m.g[3], 0, 2) : undefined, names: tab(s => nm[sw(s)] || ''), look: tab(s => m.md === 'ffa' ? sw(s) : s) });
       G.ships = []; G.ports.forEach(p => { p.side = flip(p.side); p.own = flip(p.own); }); G.towers.forEach(t => { t.side = flip(t.side); t.home = flip(t.home); }); seen = 0; apply(m, true); for (const s of fleet(1)) if (B.includes(s.id)) s.grp = 'B'; pick('all'); const f = focus(); if (f) { cam.x = isoX(f.x, f.y); cam.y = isoY(f.x, f.y); }
       if (Team.is(code) && G.lv) { duo = true; Team.pick(code, G.lv.id, G.diff, nm[1]); }
-      if (m.br && G.lv) { G.wait = { ready: [], t: 0 }; openBrief(); return; } say(m.md === 'ffa' ? 'Anker lichten! Deine Farbe ist ' + COLNAME[me] : 'Verbunden. Anker lichten!' + (G.board ? ' Entern ist an' : '')); return;
+      if (m.br && G.lv) { G.wait = { ready: [], t: 0 }; openBrief(); return; } say(m.md === 'ffa' ? 'Anker lichten! Deine Farbe ist ' + COLNAME[me] : 'Verbunden. Anker lichten!' + extras()); return;
     }
     apply(m, false);
   }
@@ -213,7 +214,9 @@ const Net = (() => {
     const find = id => G.ships.find(s => s.id === id && s.hp > 0) || G.towers.find(t => t.id === id && t.hp > 0) || null;
     if (free) for (const s of G.ships) if (s.side === 1) { const pr = G.board && typeof s.o === 'string' && s.o[0] === 'e' ? find(+s.o.slice(1)) : null; s.prey = pr; if (pr || s.o === 'm') s.target = null; else { s.target = s.o ? find(s.o) : null; s.path = []; } }
     if (G.board) { const ship = id => G.ships.find(s => s.id === id && s.hp > 0); G.grips = (Array.isArray(m.j) ? m.j : []).map(([e, t, ...by]) => ({ e: ship(e), t: num(t), by: by.map(ship).filter(Boolean) })).filter(g => g.e && g.by.length); for (const s of G.ships) s.safe = Array.isArray(m.js) && m.js.includes(s.id) ? 1 : 0; }
-    m.o.forEach(([o, b, c, mk, yd], i) => { const p = G.ports[i]; if (p) { p.own = flip(int(o, 0, G.P)); p.by = flip(int(b, 0, G.P)); p.cap = num(c); if (free) { p.m = int(mk, 0, 2); p.w = int(yd, 0, 1); } for (const t of portTowers(p)) t.side = p.own; } });
+    m.o.forEach(([o, b, c, mk, yd, kai], i) => { const p = G.ports[i]; if (p) { p.own = flip(int(o, 0, G.P)); p.by = flip(int(b, 0, G.P)); p.cap = num(c); if (free) { p.m = int(mk, 0, 2); p.w = int(yd, 0, 1); p.k = int(kai, 0, 1); } for (const t of portTowers(p)) t.side = p.own; } });
+    for (const s of G.ships) if (s.side === 1) s.calm = Array.isArray(m.cf) && m.cf.includes(s.id) ? 0 : 9;
+    if (G.trade && Array.isArray(m.mt)) for (const [id, p, load] of m.mt) { const s = G.ships.find(s => s.id === id); if (s) { s.load = num(load); if (free || s.side !== 1) s.to = G.ports[p]?.id || null; } }
     G.hoard = Array.isArray(m.h) ? { x: num(m.h[0]), y: num(m.h[0]), r: num(m.h[1]), cap: num(m.h[2]), by: flip(int(m.h[3], 0, G.P)) } : null;
     G.crates = m.x.map(([x, y, t]) => ({ x: num(x), y: num(y), t: num(t) }));
     for (const [n, k, a, b, c] of m.e) { if (n <= seen) continue; seen = n; if (first) continue; if (k === 'm') { if (a === me) { say(String(b).slice(0, 90)); if (c) sound(String(c)); } } else if (k === 's') { const s = find(a), e = find(b); if (s && e) shoot(s, e, int(c, 1, 16)); } }
@@ -243,14 +246,16 @@ const Net = (() => {
 
   /* ---- Befehle aus der Bedienung, egal wer rechnet ---- */
   function act(k, a, b) {
-    if (G.net !== 'guest') return k === 'm' ? orderMove(a, b.x, b.y) : k === 'a' ? orderAttack(a, b) : k === 'e' ? orderBoard(a, b) : k === 'b' ? build(1, a) : k === 'u' ? upgrade(1, a, b) : k === 'f' ? broadside(1, fleet(1)) : k === 'r' ? G.wait && (G.wait.ready[1] = true) : null;
+    if (G.net !== 'guest') return k === 'm' ? orderMove(a, b.x, b.y) : k === 'a' ? orderAttack(a, b) : k === 'e' ? orderBoard(a, b) : k === 'b' ? build(1, a) : k === 'u' ? upgrade(1, a, b) : k === 't' ? orderRoute(1, a, b) : k === 'x' ? scrap(1, a) : k === 'f' ? broadside(1, fleet(1)) : k === 'r' ? G.wait && (G.wait.ready[1] = true) : null;
     if (cmds.length > 30) return 'cool'; // Verbindung hängt: nichts mehr anstauen
-    if (k === 'm') { a.forEach(s => { s.target = s.prey = null; s.path = [b]; }); cmd('m', a.map(s => s.id), r2(b.x), r2(b.y)); }
+    if (k === 'm') { a.forEach(s => { s.target = s.prey = s.to = null; s.path = [b]; }); cmd('m', a.map(s => s.id), r2(b.x), r2(b.y)); }
     else if (k === 'a') { a.forEach(s => { s.target = b; s.prey = null; s.path = []; }); cmd('a', a.map(s => s.id), b.id); }
     else if (k === 'e') { const r = orderBoard(a, b); if (r === 'ok') cmd('e', a.map(s => s.id), b.id); return r; }
-    else if (k === 'b') { const T = TYPES[a]; if (G.out[1]) return 'out'; if (G.gold[1] < T.cost) return 'gold'; if (fleet(1).length + G.queue[1].length >= G.max) return 'full'; G.gold[1] -= T.cost; G.queue[1].push({ type: a, t: T.time, T: T.time }); cmd('b', KEYS.indexOf(a)); return 'ok'; }
+    else if (k === 'b') { const T = TYPES[a]; if (G.out[1]) return 'out'; if (G.gold[1] < T.cost) return 'gold'; if (a === 'merchant' && merchants(1).length + G.queue[1].filter(q => q.type === a).length >= TRADE.max) return 'many'; if (fleet(1).length + G.queue[1].length >= capOf(1)) return 'full'; G.gold[1] -= T.cost; G.queue[1].push({ type: a, t: T.time, T: T.time }); cmd('b', KEYS.indexOf(a)); return 'ok'; }
     else if (k === 'f') { if (G.cool[1] > 0) return 'cool'; if (!fleet(1).some(s => inRange(s, RANGE * 1.15))) return 'none'; G.cool[1] = 14; cmd('f'); return 'ok'; }
     else if (k === 'u') { const r = upgrade(1, a, b); if (r === 'ok') cmd('u', G.ports.indexOf(a), Object.keys(WORKS).indexOf(b)); return r; }
+    else if (k === 't') { const r = orderRoute(1, a, b); if (r === 'ok') cmd('t', a.map(s => s.id), G.ports.indexOf(b)); return r; }
+    else if (k === 'x') { const r = scrap(1, a); if (r === 'ok') cmd('x', a.id); return r; }
     else if (k === 'q' || k === 'r') cmd(k);
   }
   function rematch(k) { if (role === 'h' && G.P > 2) { startRound(k); return; } if (role === 'g') askedAgain = round; else { again = round; if ([...members.values()].some(m => m.again === round)) startRound(); } }

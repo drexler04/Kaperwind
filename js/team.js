@@ -15,7 +15,8 @@ const Team = (() => {
     return { done: LEVELS.filter(l => a.done.includes(l.id) || b.done.includes(l.id)).map(l => l.id), best, lv: last.lv, d: last.d, lvAt: last.lvAt };
   }
   const all = () => obj(store.get('teams', {})), is = c => typeof c === 'string' && c.length === 8, get = c => Object.hasOwn(all(), c) ? all()[c] : null;
-  function put(c, s) { const T = { ...all(), [c]: { mate: '', ...get(c), ...s, at: Date.now() } }; store.set('teams', Object.fromEntries(Object.entries(T).sort((a, b) => b[1].at - a[1].at).slice(0, MAX))); }
+  // Das eben benutzte Team steht vorn, damit es bei gleicher Uhrzeit nicht als ältestes wegfällt
+  function put(c, s) { const { [c]: was, ...rest } = all(), T = { [c]: { mate: '', ...was, ...s, at: Date.now() }, ...rest }; store.set('teams', Object.fromEntries(Object.entries(T).sort((a, b) => b[1].at - a[1].at).slice(0, MAX))); }
   return {
     is, get, clean, merge, state: c => clean(get(c)),
     // Neues Team: beginnt mit den Levels, die schon geschafft sind
