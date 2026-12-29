@@ -40,6 +40,10 @@ svg{width:24px;height:24px;display:block;flex:none}
 #cards canvas{width:50px;height:46px;display:block}
 #cards i{position:absolute;left:3px;right:3px;bottom:3px;height:6px;border-radius:3px;background:#1c0f07}
 #cards i::after{content:"";display:block;height:100%;width:var(--hp);border-radius:3px;background:var(--c)}
+#fleet .grp{width:44px;font:700 26px/1 Almendra,Georgia,serif;background:linear-gradient(#7c4c29,#54301a)}#fleet .grp.no{opacity:.6}
+#fleet .grp small{display:block;font:700 13px/1.2 "Alegreya Sans",system-ui,sans-serif}
+#cards b{position:absolute;left:2px;top:2px;width:24px;height:24px;border-radius:5px;border:1px solid #2b170a;background:var(--paper);color:var(--ink);font:700 19px/22px "Alegreya Sans",system-ui,sans-serif;text-align:center}
+#cards b.B{background:#2b170a;color:#ffe38c;border-color:#ffe38c}
 #yard{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 #yard button{height:66px;display:grid;justify-items:center;align-content:end;padding-bottom:3px;line-height:1.05;font-size:14px;font-weight:700}
 #yard canvas{position:absolute;top:-3px;left:50%;margin-left:-27px;width:54px;height:48px}

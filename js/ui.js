@@ -3,6 +3,9 @@ const $ = id => document.getElementById(id), world = $('world'), wx = world.getC
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('kaperwind.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('kaperwind.' + k, JSON.stringify(v)); } catch {} } };
 let VW = 0, VH = 0, DPR = 1, zoom = 1, mode = 'title', diff = store.get('diff', 0), mute = store.get('mute', false), kind = store.get('kind', 'duel'), board = store.get('board', false) === true, now = 0; if (!MAPS[kind]) kind = 'duel';
 const cam = { x: 0, y: 0, free: false }, sel = new Set();
+// Gruppen: s.grp ist 'B' oder leer (Gruppe A), nur für die eigene Flotte auf diesem Handy. squad = gewählte Gruppe ('all', 'A', 'B'), sonst gilt sel
+let squad = null, grouped = store.get('grouped', false);
+const squadOf = s => s.grp || 'A', inSquad = k => fleet(1).filter(s => squadOf(s) === k), picked = s => squad ? squad === 'all' || squadOf(s) === squad : sel.has(s.id);
 const COL = ['#e9dcb8', '#2a66b8', '#b3301f', '#2c8a3c', '#d08f10', '#7a35a8'], LIGHT_COL = ['#fff3cf', '#6aa8f5', '#ff6a4f', '#6fd07c', '#ffd048', '#c78af0'], LIV = ['trade', 'own', 'pirate', 'green', 'gold', 'violet'], COLNAME = ['', 'Blau', 'Rot', 'Grün', 'Gold', 'Violett'];
 const col = s => COL[s && G.look[s]], lcol = s => LIGHT_COL[s && G.look[s]], foe = s => foes(s, 1);
 const menu = () => ['title', 'friend', 'camp', 'stats'].includes(mode); // Startbild und Menüs: keine Spielanzeige
@@ -32,12 +35,12 @@ function drawWorld() {
   wx.fillStyle = '#f4fbf6'; if (fine) for (const s of SURF) { const x = s.sx - L, y = s.sy - T; if (x < 0 || y < 0 || x > w || y > h) continue; const k = Math.sin(now * 1.3 + s.p); if (k > 0) { wx.globalAlpha = k * .55; wx.fillRect(x - 5 * k, y, 10 * k, 1); wx.fillRect(x - 2, y + 1, 5, 1); } }
   for (const k of G.wake) { const x = isoX(k.x, k.y) - L, y = isoY(k.x, k.y) - T, f = 1 - k.t / 1.9, o = 3 + k.t * 6, nx = -Math.sin(k.a), ny = Math.cos(k.a), ux = isoX(nx, ny) / 45 * o, uy = isoY(nx, ny) / 45 * o; wx.globalAlpha = f * .6; for (const s of [-1, 1]) wx.fillRect(Math.round(x + ux * s) - 1, Math.round(y + uy * s), 3, 1); wx.globalAlpha = f * .28; wx.fillRect(Math.round(x) - 2, Math.round(y), 5, 2); }
   wx.globalAlpha = 1;
-  if (!menu()) for (const s of G.ships) if (sel.has(s.id) && s.side === 1 && s.hp > 0) { ring(s, L, T, '#ffe27a', 1); if (s.path.length && !s.target) { const p = s.path[s.path.length - 1]; const x = isoX(p.x, p.y) - L, y = isoY(p.x, p.y) - T; wx.strokeStyle = '#ffe27a'; wx.lineWidth = 1; wx.beginPath(); wx.ellipse(x, y, 6, 3, 0, 0, 7); wx.stroke(); } }
+  if (!menu()) for (const s of G.ships) if (s.side === 1 && s.hp > 0 && picked(s)) { ring(s, L, T, '#ffe27a', 1); if (s.path.length && !s.target) { const p = s.path[s.path.length - 1]; const x = isoX(p.x, p.y) - L, y = isoY(p.x, p.y) - T; wx.strokeStyle = '#ffe27a'; wx.lineWidth = 1; wx.beginPath(); wx.ellipse(x, y, 6, 3, 0, 0, 7); wx.stroke(); } }
   // Reparaturkreis: nur an eigenen und verbündeten Häfen, wenn ein beschädigtes eigenes Schiff in der Nähe ist
   if (mode !== 'title' && mode !== 'friend') { const hurt = G.ships.filter(s => s.side === 1 && s.hp > 0 && s.hp < s.max * .9); for (const p of G.ports) if (p.own && !foes(p.own, 1) && !(p.side && G.out[p.side]) && hurt.some(s => Math.hypot(s.x - p.dx, s.y - p.dy) < 13)) mend(p, L, T); }
   // Eroberungskreis: an Häfen, die man einnehmen kann, sobald ein eigenes Schiff in der Nähe ist
   if (mode !== 'title' && mode !== 'friend') for (const p of G.ports) if (!p.side && (!p.own || foe(p.own)) && fleet(1).some(s => Math.hypot(s.x - p.dx, s.y - p.dy) < 13)) seize(p, L, T);
-  const tg = new Set(G.ships.filter(s => s.side === 1 && sel.has(s.id) && (s.target || s.prey)).map(s => s.prey || s.target)); for (const e of tg) if (seen(e) || e.tower) ring(e, L, T, '#ff5a3c', e.tower ? 1.3 : 1.05);
+  const tg = new Set(G.ships.filter(s => s.side === 1 && picked(s) && (s.target || s.prey)).map(s => s.prey || s.target)); for (const e of tg) if (seen(e) || e.tower) ring(e, L, T, '#ff5a3c', e.tower ? 1.3 : 1.05);
   // Objekte und Schiffe nach Tiefe
   const dyn = []; for (const s of G.ships) if (seen(s)) dyn.push({ d: isoY(s.x, s.y), s }); for (const h of G.lv?.rule?.marks?.(G.aim) || []) if (!menu()) dyn.push({ d: isoY(h.x, h.y), h }); for (const c of G.crates) dyn.push({ d: isoY(c.x, c.y), c }); if (G.hoard) dyn.push({ d: isoY(G.hoard.x, G.hoard.y), h: G.hoard }); dyn.sort((a, b) => a.d - b.d);
   let k = 0; const flush = d => { while (k < dyn.length && dyn[k].d < d) drawDyn(dyn[k++], L, T); };
@@ -97,6 +100,7 @@ function drawOver() {
   const g = ox2; g.setTransform(DPR, 0, 0, DPR, 0, 0); g.clearRect(0, 0, VW, VH); if (menu()) return;
   g.textAlign = 'center'; g.textBaseline = 'middle';
   // Lebensbalken tragen die Farbe der Seite, damit Freund und eigene Schiffe nicht verwechselt werden
+  const tag = (x, y, k) => { const b = k === 'B'; g.fillStyle = b ? '#ffe38c' : '#1c0f07'; g.fillRect(x - 8, y - 8, 16, 16); g.fillStyle = b ? '#2b170a' : '#f0dfb4'; g.fillRect(x - 7, y - 7, 14, 14); g.font = '700 13px "Alegreya Sans",system-ui,sans-serif'; g.fillStyle = b ? '#ffe38c' : '#3a2413'; g.fillText(k, x, y + 1); }; // Gruppe
   const bar = (x, y, w, q, side) => { g.fillStyle = '#1c0f07'; g.fillRect(x - w / 2 - 1, y - 1, w + 2, 6); g.fillStyle = !side ? '#ffd868' : lcol(side); g.fillRect(x - w / 2, y, w * q, 4); };
   for (const p of G.ports) {
     const [x, y] = toScreen(p.kx, p.ky, 2.3); if (x < -90 || x > VW + 90 || y < -30 || y > VH + 30) continue; g.font = '700 15px "Alegreya Sans",sans-serif'; const down = p.side && G.out[p.side], label = p.side && G.names[p.side] || p.name, w = g.measureText(label).width + 34;
@@ -105,7 +109,7 @@ function drawOver() {
   }
   if (G.hoard) { const h = G.hoard, [x, y] = toScreen(h.x, h.y, 2.1); g.font = '700 15px "Alegreya Sans",sans-serif'; const w = 78; g.fillStyle = '#2b170a'; g.fillRect(x - w / 2 - 2, y - 13, w + 4, 26); g.fillStyle = '#ffd868'; g.fillRect(x - w / 2, y - 11, w, 22); if (h.cap > 0) { g.fillStyle = col(h.by); g.fillRect(x - w / 2, y - 11, w * Math.min(1, h.cap), 22); } g.fillStyle = h.cap > .5 ? '#fff6dc' : '#3a2413'; g.fillText('Schatz', x, y + 1); }
   for (const t of G.towers) if (t.hp > 0 && (t.hp < t.max || foe(t.side))) { const [x, y] = toScreen(t.x, t.y, 2.2); bar(x, y, 44, t.hp / t.max, t.side); }
-  for (const s of G.ships) if (s.hp > 0 && seen(s)) { const [x, y] = toScreen(s.x, s.y, SHIPLOOK[s.type].masts[0][1] + .55); bar(x, y, 22 + SHIPLOOK[s.type].L * 8, s.hp / s.max, s.side); if (!s.side || s.type === 'convoy') { g.fillStyle = '#ffd868'; g.strokeStyle = '#2b170a'; g.lineWidth = 2.5; g.beginPath(); g.arc(x, y - 11, 7, 0, 7); g.fill(); g.stroke(); g.beginPath(); g.arc(x, y - 11, 3, 0, 7); g.stroke(); } }
+  for (const s of G.ships) if (s.hp > 0 && seen(s)) { const [x, y] = toScreen(s.x, s.y, SHIPLOOK[s.type].masts[0][1] + .55); const w = 22 + SHIPLOOK[s.type].L * 8; bar(x, y, w, s.hp / s.max, s.side); if (s.side === 1 && !menu()) tag(x - w / 2 - 10, y + 2, squadOf(s)); if (!s.side || s.type === 'convoy') { g.fillStyle = '#ffd868'; g.strokeStyle = '#2b170a'; g.lineWidth = 2.5; g.beginPath(); g.arc(x, y - 11, 7, 0, 7); g.fill(); g.stroke(); g.beginPath(); g.arc(x, y - 11, 3, 0, 7); g.stroke(); } }
   if (G.board) drawBoard(g);
   if (G.lv?.rule) { drawRule(g); return; } // eigene Kreise und Pfeile, siehe ui2.js
   // Pfeil zum nächsten Ziel, wenn es außerhalb des Bildes liegt
@@ -146,20 +150,29 @@ function tap(sx, sy) {
   const near = (e, z) => { const [x, y] = toScreen(e.x, e.y, z); return Math.hypot(x - sx, y - sy); };
   if (G.board) { // Haken zuerst: Er liegt über dem Schiff, ein Tipp auf den Rumpf greift weiter an
     const e = G.ships.filter(hookable).map(e => { const [x, y] = hookAt(e); return [e, Math.hypot(x - sx, y - sy)]; }).filter(q => q[1] < 26).sort((a, b) => a[1] - b[1])[0]?.[0];
-    if (e) { const by = chosen(); if (!by.length) { say('Wähle zuerst ein Schiff aus'); return; } const r = Net.act('e', by, e); if (r === 'ok') { mark(e, '#ffe27a'); G.moved = G.fought = G.boarded = true; sound('tick'); say('Klar zum Entern!'); } else if (r === 'full') say('Dort legen schon zwei Schiffe an'); return; }
+    if (e) { const by = chosen(); if (!by.length) { idle(); return; } const r = Net.act('e', by, e); if (r === 'ok') { mark(e, '#ffe27a'); G.moved = G.fought = G.boarded = true; sound('tick'); say('Klar zum Entern!'); } else if (r === 'full') say('Dort legen schon zwei Schiffe an'); return; }
   }
   let best = null, bd = Math.max(30, 30 * zoom); for (const s of G.ships) if (s.hp > 0 && seen(s) && (s.side === 1 || foe(s.side))) { const d = near(s, .4) - (s.side !== 1 ? 6 : 0); if (d < bd) { bd = d; best = s; } }
   for (const t of G.towers) if (foe(t.side) && t.hp > 0) { const d = near(t, .6); if (d < bd) { bd = d; best = t; } }
   if (best?.side === 1) { pick([best.id]); sound('tick'); return; }
-  const mine = chosen(); if (!mine.length && !G.ports.some(q => q.own === 1)) { say('Wähle zuerst ein Schiff aus'); return; }
+  const mine = chosen(); if (!mine.length && !G.ports.some(q => q.own === 1)) { idle(); return; }
   if (best && mine.length) { Net.act('a', mine, best); mark(best, '#ff5a3c'); G.moved = true; G.fought = true; sound('tick'); return; }
   let p = isoToWorld(...toIso(sx, sy)), hit = null; for (const q of G.ports) { const [x, y] = toScreen(q.kx, q.ky, .5), [u, v] = toScreen(q.kx, q.ky, 2.3); if (Math.hypot(x - sx, y - sy) < 44 * Math.max(1, zoom) || (Math.abs(u - sx) < 62 && Math.abs(v - sy) < 20)) { p = { x: q.dx, y: q.dy }; hit = q; } }
   if (hit && hit.own === 1 && !(hit.side && G.out[1])) { openPort(hit); sound('tick'); return; }
-  if (port) { port = null; drawPort(); } if (!mine.length) { say('Wähle zuerst ein Schiff aus'); return; }
+  if (port) { port = null; drawPort(); } if (!mine.length) { idle(); return; }
   p.x = Math.max(2, Math.min(N - 2, p.x)); p.y = Math.max(2, Math.min(N - 2, p.y)); p = nearestSea(p.x, p.y); Net.act('m', mine, p); mark(p, '#ffe27a'); G.moved = true; sound('tick');
 }
-const mark = (p, c) => { tapFx = { x: p.x, y: p.y, c, t: now }; }, chosen = () => fleet(1).filter(s => sel.has(s.id));
-function pick(ids) { sel.clear(); ids.forEach(i => sel.add(i)); drawBar(); }
+const mark = (p, c) => { tapFx = { x: p.x, y: p.y, c, t: now }; }, chosen = () => fleet(1).filter(picked);
+function pick(k) { sel.clear(); squad = Array.isArray(k) ? null : k; if (!squad) k.forEach(i => sel.add(i)); drawBar(); }
+const idle = () => say(squad === 'A' || squad === 'B' ? 'In Gruppe ' + squad + ' ist kein Schiff mehr' : 'Wähle zuerst ein Schiff aus');
+// Tipp auf eine Schiffskarte: Das Schiff wechselt die Gruppe und behält seinen Befehl
+function swapSquad(s) {
+  s.grp = s.grp ? undefined : 'B'; if (!grouped) store.set('grouped', grouped = true); if ((squad === 'A' || squad === 'B') && !inSquad(squad).length) squad = 'all';
+  say(TYPES[s.type].name + ' ist jetzt in Gruppe ' + squadOf(s)); sound('tick'); drawBar();
+}
+// Der Gast merkt sich Gruppe B für den Wiedereinstieg, die Runde selbst liegt beim Gastgeber
+let squadKey = '';
+function keepSquads() { if (G.net !== 'guest') return; const ids = inSquad('B').map(s => s.id), key = ids.join(); if (key === squadKey) return; squadKey = key; const c = store.get('crew', null); if (c) store.set('crew', { ...c, grp: ids }); }
 function focus() { const m = chosen(), l = m.length ? m : fleet(1); if (!l.length) return null; return l.length > 1 && !l.every(s => dist(s, l[0]) < 9) ? l[0] : { x: l.reduce((a, s) => a + s.x, 0) / l.length, y: l.reduce((a, s) => a + s.y, 0) / l.length }; }
 
 /* ---------- Leisten ---------- */
@@ -179,18 +192,20 @@ function drawAim() {
 }
 function shipIcon(c, type) { const p = shipSprite(type, LIV[G ? G.look[1] : 1], .15), g = c.getContext('2d'), k = type === 'frigate' ? 1.15 : type === 'brig' ? 1 : .8; c.width = 108; c.height = 96; g.imageSmoothingEnabled = false; g.drawImage(p.c, (54 * k - p.ox) / k, (38 + 48 * k - p.oy) / k, p.c.width / k, p.c.height / k); }
 function drawBar() {
-  const f = fleet(1), key = f.map(s => s.id).join();
-  if (key !== cardKey) { cardKey = key; $('cards').replaceChildren(...f.map(s => { const b = document.createElement('button'), c = document.createElement('canvas'); b.id = 's' + s.id; b.setAttribute('aria-label', TYPES[s.type].name); shipIcon(c, s.type); b.append(c, document.createElement('i')); b.onclick = () => { if (sel.size === 1 && sel.has(s.id)) cam.free = false; pick([s.id]); cam.free = false; sound('tick'); }; return b; })); }
-  for (const s of f) { const b = $('s' + s.id), q = s.hp / s.max; b.className = sel.has(s.id) ? 'on' : ''; b.style.setProperty('--hp', q * 100 + '%'); b.style.setProperty('--c', lcol(1)); }
-  $('bAll').className = f.length > 1 && f.every(s => sel.has(s.id)) ? 'on' : '';
+  const f = fleet(1), key = f.map(s => s.id).join(); keepSquads();
+  if (key !== cardKey) { cardKey = key; $('cards').replaceChildren(...f.map(s => { const b = document.createElement('button'), c = document.createElement('canvas'); b.id = 's' + s.id; shipIcon(c, s.type); b.append(c, document.createElement('i'), document.createElement('b')); b.onclick = () => { const o = G.ships.find(o => o.id === s.id); if (o && mode === 'play') swapSquad(o); }; return b; })); }
+  for (const s of f) { const b = $('s' + s.id), q = s.hp / s.max; const k = squadOf(s), l = b.lastChild; b.className = picked(s) ? 'on' : ''; if (l.textContent !== k) { l.textContent = l.className = k; b.setAttribute('aria-label', TYPES[s.type].name + ', Gruppe ' + k + ', antippen zum Wechseln'); } b.style.setProperty('--hp', q * 100 + '%'); b.style.setProperty('--c', lcol(1)); }
+  $('bAll').className = squad === 'all' ? 'on' : ''; for (const k of ['A', 'B']) { const b = $('g' + k), n = inSquad(k).length; b.className = 'grp' + (squad === k ? ' on' : '') + (n ? '' : ' no'); b.lastChild.textContent = n; b.setAttribute('aria-label', 'Gruppe ' + k + ', ' + n + (n === 1 ? ' Schiff' : ' Schiffe')); }
   for (const b of $('yard').children) { const t = b.dataset.t, q = G.queue[1], n = q.filter(x => x.type === t).length; b.hidden = !allowed('ships', t); b.className = G.gold[1] < TYPES[t].cost ? 'no' : ''; b.querySelector('u').hidden = !n; b.querySelector('u').textContent = n; b.style.setProperty('--p', q[0]?.type === t ? (1 - q[0].t / q[0].T) * 100 + '%' : '0%'); }
   $('cool').style.setProperty('--h', G.cool[1] / 14 * 100 + '%'); $('gold').textContent = Math.floor(G.gold[1]); $('inc').textContent = '+' + income(1) + '/s'; const t = Math.ceil(G.t); $('time').textContent = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); const best = teams().filter(t => t !== 1).sort((a, b) => teamPts(b) - teamPts(a))[0]; $('ptA').textContent = teamPts(1); $('ptB').textContent = teamPts(best); $('ptA').style.color = lcol(1); $('ptB').style.color = lcol(best); drawAim();
   $('bHome').hidden = !cam.free; $('bPort').hidden = G.out[1]; drawPort();
-  const own = G.ports.some(p => !p.side && p.own === 1), h = G.board && !G.boarded && G.moved && G.ships.some(e => hookable(e) && fleet(1).some(s => dist(s, e) < 9)) ? 'Tippe auf den Enterhaken, um das Schiff zu kapern. Grün: gute Chancen.' : !G.moved ? 'Tippe aufs Meer: Deine Flotte segelt dorthin.' : !own && G.t > G.len - 100 && G.ports.some(p => !p.side && !p.own) ? 'Ankere vor einem freien Hafen, bis er deine Farbe hat.' : !G.built && G.gold[1] >= 150 && G.t > G.len - 150 && (!G.lv || G.lv.ships.length) ? 'Du hast genug Gold: Baue unten ein neues Schiff.' : !G.works && G.gold[1] >= 150 && G.t < G.len - 70 && (!G.lv || G.lv.works.length) && !G.out[1] ? 'Tippe deinen Hafen an, um ihn auszubauen.' : !G.fought && G.t < G.len - 80 ? 'Tippe ein feindliches Schiff oder einen Turm an, um anzugreifen.' : ''; $('hint').hidden = !h; if (h && $('hint').textContent !== h) $('hint').textContent = h;
+  const own = G.ports.some(p => !p.side && p.own === 1), h = G.board && !G.boarded && G.moved && G.ships.some(e => hookable(e) && fleet(1).some(s => dist(s, e) < 9)) ? 'Tippe auf den Enterhaken, um das Schiff zu kapern. Grün: gute Chancen.' : !G.moved ? 'Tippe aufs Meer: Deine Flotte segelt dorthin.' : !own && G.t > G.len - 100 && G.ports.some(p => !p.side && !p.own) ? 'Ankere vor einem freien Hafen, bis er deine Farbe hat.' : !G.built && G.gold[1] >= 150 && G.t > G.len - 150 && (!G.lv || G.lv.ships.length) ? 'Du hast genug Gold: Baue unten ein neues Schiff.' : !G.works && G.gold[1] >= 150 && G.t < G.len - 70 && (!G.lv || G.lv.works.length) && !G.out[1] ? 'Tippe deinen Hafen an, um ihn auszubauen.' : !G.fought && G.t < G.len - 80 ? 'Tippe ein feindliches Schiff oder einen Turm an, um anzugreifen.' : !grouped && f.length > 2 && G.t > G.len - 240 ? 'Tippe unten auf ein Schiffsbild, um es in Gruppe B zu stecken.' : ''; $('hint').hidden = !h; if (h && $('hint').textContent !== h) $('hint').textContent = h;
 }
 $('yard').innerHTML = Object.entries(TYPES).filter(([, t]) => t.cost).map(([k, t]) => `<button id="b-${k}" data-t="${k}" aria-label="${t.name} bauen, ${t.cost} Gold"><em></em><canvas></canvas><u hidden></u><span>${t.name}</span><span><svg><use href="#i-gold"/></svg>${t.cost}</span></button>`).join('');
 for (const b of $('yard').children) { shipIcon(b.querySelector('canvas'), b.dataset.t); b.onclick = () => { if (mode !== 'play') return; const r = Net.act('b', b.dataset.t); if (r === 'ok') { G.built = true; sound('coin'); } else say(r === 'gold' ? 'Dafür fehlt noch Gold' : r === 'out' ? 'Dein Hafen ist gefallen, neue Schiffe gibt es nicht mehr' : 'Mehr als ' + G.max + ' Schiffe kann dein Hafen nicht versorgen'); drawBar(); }; }
-$('bAll').onclick = () => { pick(fleet(1).map(s => s.id)); sound('tick'); };
+$('bAll').onclick = () => { pick('all'); sound('tick'); };
+// Zweiter Tipp auf dieselbe Gruppe holt sie ins Bild
+for (const k of ['A', 'B']) $('g' + k).onclick = () => { if (!inSquad(k).length) { say(k === 'B' ? 'Gruppe B ist leer. Tippe auf ein Schiffsbild' : 'Gruppe A ist leer'); return; } if (squad === k) cam.free = false; pick(k); sound('tick'); };
 $('bFire').onclick = () => { if (mode !== 'play') return; const r = Net.act('f'); if (r === 'none') say('Kein Gegner in Reichweite'); else if (r === 'cool') say('Die Kanoniere laden noch nach'); else G.fought = true; };
 $('bHome').onclick = () => { cam.free = false; };
 // Hafen ausbauen: kleines Fenster über der Leiste, das Spiel läuft weiter
@@ -204,7 +219,7 @@ function drawPort() {
 }
 for (const b of $('works').children) b.onclick = () => { if (!port || mode !== 'play') return; const k = b.dataset.w, r = Net.act('u', port, k); if (r === 'ok') { G.works = true; sound('coin'); say({ market: 'Der Markt wächst: +2 Gold pro Sekunde', tower: 'Ein neuer Turm wird gebaut', yard: port.side ? 'Die Werft baut und repariert jetzt schneller' : 'Die Werft repariert jetzt schneller' }[k]); } else if (r === 'gold') say('Dafür fehlt noch Gold'); else if (r === 'max') say('Das ist hier schon voll ausgebaut'); drawBar(); };
 $('portX').onclick = () => { port = null; drawPort(); };
-$('portGo').onclick = () => { const m = chosen(); if (!port) return; if (!m.length) { say('Wähle zuerst ein Schiff aus'); return; } const p = nearestSea(port.dx, port.dy); Net.act('m', m, p); mark(p, '#ffe27a'); G.moved = true; port = null; drawPort(); };
+$('portGo').onclick = () => { const m = chosen(); if (!port) return; if (!m.length) { idle(); return; } const p = nearestSea(port.dx, port.dy); Net.act('m', m, p); mark(p, '#ffe27a'); G.moved = true; port = null; drawPort(); };
 $('bPort').onclick = () => { const h = base(1); if (port === h) { port = null; drawPort(); return; } openPort(h); cam.free = true; cam.x = isoX(h.kx, h.ky); cam.y = isoY(h.kx, h.ky); drawBar(); };
 let toastT = 0; function say(t) { $('toast').textContent = t; $('toast').className = 'on'; toastT = now + 2.4; }
 
@@ -219,7 +234,7 @@ function sound(k, at, vol = 1) {
   const tone = (f0, f1, len, g0, type = 'sine', d = 0) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t + d); o.frequency.exponentialRampToValueAtTime(f1, t + d + len); g.gain.setValueAtTime(g0 * vol, t + d); g.gain.exponentialRampToValueAtTime(.001, t + d + len); o.connect(g).connect(master); o.start(t + d); o.stop(t + d + len); };
   ({ cannon() { nz(1500 + Math.random() * 500, 70, .55, .5); tone(110, 38, .3, .45); }, hit() { nz(2600, 300, .16, .3, 'bandpass'); }, splash() { nz(900, 2600, .3, .07, 'bandpass'); }, boom() { nz(1100, 40, 1.4, .9); tone(80, 28, .9, .7); }, coin() { tone(1250, 1250, .12, .1, 'triangle'); tone(1700, 1700, .25, .1, 'triangle', .08); }, bell() { tone(880, 875, 1.1, .16); tone(2210, 2200, .6, .05); tone(880, 875, 1.1, .14, 'sine', .28); }, clash() { nz(4200, 1500, .09, .12, 'bandpass'); tone(1900 + Math.random() * 900, 1500, .08, .03, 'triangle'); }, tick() { tone(520, 380, .06, .07, 'triangle'); }, low() { tone(180, 120, .7, .16, 'triangle'); }, win() { [392, 523, 659, 784].forEach((f, i) => tone(f, f, .55, .14, 'triangle', i * .17)); } })[k]?.();
 }
-HOOK.say = say; HOOK.sound = sound; HOOK.born = s => { if (sel.size > 1 || !sel.size) sel.add(s.id); };
+HOOK.say = say; HOOK.sound = sound; HOOK.born = () => { if (!squad && !sel.size) squad = 'all'; }; // neue Schiffe kommen in Gruppe A
 const who = t => G.mode === 'team' ? 'Das andere Team' : G.names[t] === 'Computer' || !G.names[t] ? base(t).name : G.names[t];
 const AIMTEXT = { sunk: 'Zu viele Handelsschiffe sind verloren.', taken: 'Die Hafenstadt ist gefallen.', beaten: 'Die Schwarze Flotte hat mehr Beute gemacht.', fallen: 'Beide Heimathäfen sind gefallen.', late: 'Die Zeit ist um, das Ziel ist nicht erreicht.' };
 HOOK.won = (w, why) => {
@@ -236,7 +251,7 @@ HOOK.won = (w, why) => {
 
 /* ---------- Ablauf ---------- */
 function show(m) { mode = m; if (m === 'title') offer(); if (m === 'play') guard(); awake(); ptr.clear(); $('start').hidden = m !== 'title'; $('camp').hidden = m !== 'camp'; $('stats').hidden = m !== 'stats'; $('brief').hidden = m !== 'brief'; $('paused').hidden = m !== 'pause' && m !== 'menu'; $('friend').hidden = m !== 'friend'; $('end').hidden = m !== 'end'; for (const i of ['top', 'map', 'bar']) $(i).hidden = menu(); if (menu()) $('aim').hidden = true; if (m !== 'play') { port = null; $('port').hidden = $('bPort').hidden = true; $('hint').hidden = true; $('bHome').hidden = true; } }
-function begin(d, net = null, opt = { kind, board }) { newGame(d?.diff ?? opt.diff ?? diff, d, net, opt); if (opt.look && !G.lv) G.look = opt.look; cardKey = ''; for (const b of $('yard').children) shipIcon(b.querySelector('canvas'), b.dataset.t); pick(fleet(1).map(s => s.id)); cam.free = false; const f = focus(); if (f) { cam.x = isoX(f.x, f.y); cam.y = isoY(f.x, f.y); } setZoom(Math.min(VW, VH) < 560 ? 1 : 1.35); show('play'); drawBar(); }
+function begin(d, net = null, opt = { kind, board }) { newGame(d?.diff ?? opt.diff ?? diff, d, net, opt); if (opt.look && !G.lv) G.look = opt.look; cardKey = ''; for (const b of $('yard').children) shipIcon(b.querySelector('canvas'), b.dataset.t); pick('all'); cam.free = false; const f = focus(); if (f) { cam.x = isoX(f.x, f.y); cam.y = isoY(f.x, f.y); } setZoom(Math.min(VW, VH) < 560 ? 1 : 1.35); show('play'); drawBar(); }
 // Laufende Runde gegen den Computer sichern: Nach Neuladen oder Absturz bietet die Startseite sie wieder an
 const running = () => ['play', 'pause', 'brief'].includes(mode) && !G.net && !G.over;
 function keep() { if (running()) store.set('round', { at: Date.now(), g: saveGame() }); }
@@ -293,7 +308,7 @@ function background(on) { // Gastgeber in einer anderen App: ein Worker taktet w
   try { beat = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),100)']))); beat.onmessage = () => { const t = performance.now(), dt = Math.min(1, (t - last) / 1000); last = t; if (Net.on && G.net === 'host') advance(dt, true); }; } catch {}
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) keep(); background(document.hidden && Net.on && G.net === 'host'); awake(); if (document.hidden) {  if (mode === 'play' && !G.over && !G.net) show('pause'); ac?.suspend?.(); } else ac?.resume?.(); });
-function demo() { newGame(1, null, null, { kind }); sel.clear(); const h = base(1); cam.x = isoX(h.x + 8, h.y - 3); cam.y = isoY(h.x + 8, h.y - 3) + 40; cam.free = false; setZoom(1); } // ruhige Kulisse hinter dem Startbild
+function demo() { newGame(1, null, null, { kind }); sel.clear(); squad = null; const h = base(1); cam.x = isoX(h.x + 8, h.y - 3); cam.y = isoY(h.x + 8, h.y - 3) + 40; cam.free = false; setZoom(1); } // ruhige Kulisse hinter dem Startbild
 HOOK.map = () => {
   GULLS = Array.from({ length: 7 }, (_, i) => ({ c: ISLES.filter(i => i.id)[i % ISLES.filter(i => i.id).length], r: 3 + hash(i, 3) * 6, p: hash(i, 9) * 6, s: .22 + hash(i, 4) * .15 })); makeMapBase();
 };

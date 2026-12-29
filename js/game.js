@@ -48,7 +48,7 @@ function newGame(diff = 1, d, net = null, opt = {}) {
   if (lv?.rule) ruleStart(!d && net !== 'guest'); // Kapitel 2, siehe rules2.js
 }
 // Was sich Schiffe in Kapitel 2 merken (rules2.js): Wachposten, Geleit, Flotte und die Uhren der Bosse
-const extra = s => Object.fromEntries(['post', 'escort', 'no', 'ram', 'gun', 'call', 'was', 'hunt'].filter(k => s[k] !== undefined).map(k => [k, s[k]]));
+const extra = s => Object.fromEntries(['post', 'escort', 'no', 'ram', 'gun', 'call', 'was', 'hunt', 'grp'].filter(k => s[k] !== undefined).map(k => [k, s[k]]));
 const saveGame = () => G && !G.over && !G.net ? { mode: G.map, board: G.board, queue: G.queue, cool: G.cool, crates: G.crates, aim: G.aim, route: G.route, tradeT: G.tradeT, raidT: G.raidT, raidN: G.raidN, hoard: G.hoard, hoardDone: G.hoardDone, t: G.t, diff: G.diff, gold: G.gold, pts: G.pts, sunk: G.sunk, razed: G.razed, ports: Object.fromEntries(G.ports.map(p => [p.id, [p.own, p.m, p.w]])), towers: G.towers.map(t => t.hp), ships: G.ships.filter(s => s.hp > 0).map(s => ({ id: s.id, type: s.type, side: s.side, x: s.x, y: s.y, a: s.a, hp: s.hp, max: s.max, ...extra(s) })) } : null;
 const base = side => G.ports.find(p => p.side === side);
 const fleet = side => G.ships.filter(s => s.side === side && s.hp > 0);
