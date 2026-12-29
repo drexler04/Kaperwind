@@ -73,7 +73,7 @@ dl{margin:0 0 16px;display:grid;grid-template-columns:1fr auto auto;gap:5px 18px
 .sheet:not(.small){width:min(700px,100%);padding:12px 20px}h1{font-size:36px}.sheet p{margin:2px 0 8px;font-size:16px}ul{grid-template-columns:repeat(3,1fr);margin-bottom:10px;gap:14px}li{font-size:14px;line-height:1.22;gap:7px}li svg{width:20px;height:20px}#diff{margin-bottom:8px}#diff button{height:38px}.go{height:46px}}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
 .go.red{background:linear-gradient(#c4472f,#8a2214)}.go:disabled{filter:saturate(.3);font-size:19px}#bFriend{margin-top:12px}
-#fJoin{margin-top:20px;text-align:left}#fJoin label{font-weight:700}#fJoin div{display:grid;grid-template-columns:120px 1fr;gap:10px;margin-top:4px}
+#fJoin{margin-top:20px;text-align:left}#fJoin label{font-weight:700}#fJoin div{display:grid;grid-template-columns:174px 1fr;gap:10px;margin-top:4px}
 .field{height:54px;width:100%;border:2px solid #7d5719;border-radius:7px;background:#fff8e2;color:var(--ink);font:700 26px/1 "Alegreya Sans",sans-serif;text-align:center;user-select:text;-webkit-user-select:text}#code{font-variant-numeric:lining-nums;letter-spacing:.12em;text-transform:uppercase}#nick{height:46px;font-size:19px;margin:3px 0 12px}label[for=nick]{display:block;text-align:left;font-weight:700}.field::placeholder{color:#b79f72}
 #fCode{display:block;font-variant-numeric:lining-nums;margin:4px 0 12px;font:700 60px/1.1 "Alegreya Sans",sans-serif;letter-spacing:.14em;text-indent:.14em;color:#1f5c96;user-select:text;-webkit-user-select:text}
 #fErr:empty{display:none}#fErr{color:#a3301c;font-weight:700}
@@ -101,11 +101,11 @@ dl.many{grid-template-columns:1fr auto auto auto;gap:5px 14px}dl.many dt{font-we
 #ver{display:block;margin:10px 0 -10px;text-align:center;font-size:13px;color:#6b5330}
 dl.camp{font-size:14px;gap:3px 9px}
 #bfN{margin:0 0 2px;font-weight:700;color:#6b5330}#pauseG{font-weight:700}
-#bResumeR{margin:0 0 12px;font-size:20px}#start:has(#bResumeR:not([hidden])) ul{display:none} /* Wer weiterspielt, kennt die Regeln: Platz für die Knöpfe */
+#bResumeR{margin:0 0 12px;font-size:20px}#start:has(#bResumeR:not([hidden])) ul,#start:has(#bTeam:not([hidden])) ul{display:none} /* Wer weiterspielt, kennt die Regeln: Platz für die Knöpfe */
 /* Querformat: flaches Hafenfenster, damit Levelziel und Seekarte frei bleiben */
 @media(max-height:520px) and (min-width:560px){#port:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) 112px;gap:0 7px;padding:4px 10px 8px}#port header{grid-column:1/-1;margin-bottom:2px}#portX{height:32px}#works svg{display:none}#works button{min-height:66px;padding:4px}#portGo{height:auto;margin:0;line-height:1.15;font-size:14px}body:has(#port:not([hidden])) #hint{display:none}}
 @media(max-height:520px) and (min-width:560px){#start .go{display:inline-block;width:calc(50% - 6px);margin:0 0 8px}#start #bFriend{margin-left:8px}#start #bResumeR{display:block;width:100%}#start #bResumeR[hidden]{display:none}#start #bStart,#start #bFriend,#start #bCamp{width:calc(33.3% - 10px);font-size:19px}#start #bCamp{margin-left:8px}}
-@media(max-height:700px) and (max-width:559px){#start #bFriend,#start #bCamp{display:inline-block;width:calc(50% - 6px);font-size:15px;white-space:nowrap;vertical-align:top}#start #bCamp{margin-left:8px}}
+@media(max-height:700px) and (max-width:559px){#start #bFriend,#start #bCamp{display:inline-block;width:calc(50% - 8px);font-size:15px;white-space:nowrap;vertical-align:top}#start #bCamp{margin-left:8px}}
 /* Übersicht aller Levels, im Querformat beide Kapitel nebeneinander */
 #kStats{width:100%;height:44px;margin:0;border:2px solid #7d5719;border-radius:6px;background:#fff8e2;color:var(--ink);font-weight:700}
 #stats h3{margin:0 0 4px;font:700 22px/1.1 Almendra,Georgia,serif;color:#6d1d12;text-align:left}#stats dt{min-width:0}
@@ -126,3 +126,7 @@ dl.camp{font-size:14px;gap:3px 9px}
 #shipX{flex:none;width:104px;min-height:44px;padding:2px 6px;border-radius:5px;font-size:14px;font-weight:700;line-height:1.1;background:linear-gradient(#7c4c29,#54301a);border:2px solid #7d5719}#shipX.ask{background:linear-gradient(#c4472f,#8a2214)}#shipX.no{opacity:.6}
 #bAlarm{position:fixed;left:50%;top:calc(186px + var(--st));transform:translateX(-50%);min-height:44px;width:max-content;max-width:92vw;padding:6px 14px;border-radius:6px;background:linear-gradient(#c4472f,#8a2214);border:2px solid var(--brass);font-weight:700}
 @media(max-height:520px) and (min-width:560px){#ship{bottom:calc(88px + var(--sb))}#bar.trade{grid-template-columns:minmax(0,1fr) 270px 74px}#bAlarm{top:calc(100px + var(--st))}.swts{margin-bottom:8px}}
+
+/* Feste Teams: Knopf auf der Startseite, langer Code */
+#bTeam{margin:0 0 12px;font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#fCode.long{font-size:min(44px,10.5vw);letter-spacing:.08em;text-indent:.08em;white-space:nowrap}#fTeam{font-weight:700}
+@media(max-height:520px) and (min-width:560px){#start #bTeam:not([hidden]){display:block;width:100%}#start #bTeam[hidden]{display:none}}
