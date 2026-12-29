@@ -74,7 +74,7 @@ const Net = (() => {
     $('fPick').hidden = true; $('fWait').hidden = false; for (const i of ['bInvite', 'seats', 'wDiff', 'wBoard', 'wTrade', 'bGo', 'fTeam', 'bNew']) $(i).hidden = true; $('fHow').textContent = $('fCode').textContent = $('fCode').className = ''; $('fText').textContent = r === 'h' ? 'Hafen wird vorbereitet …' : team ? 'Suche ' + mate(c) + ' …' : 'Suche das Spiel ' + c + ' …';
     try {
       const l = await (inArtifact() ? openRoom : openPeer)(c, r); if (id !== attempt) { l.close(); return; } link = l;
-      if (r === 'h') { $('fText').textContent = pair() ? 'Warte auf deinen Freund. Dein Code:' : 'Gib den anderen diesen Code:'; $('fCode').textContent = c; $('bInvite').textContent = 'Einladung senden'; $('bInvite').hidden = inArtifact(); $('fHow').textContent = inArtifact() ? 'Die anderen öffnen dieselbe Seite, tippen auf „Mit Freunden“ und geben den Code ein. Lass das Spiel solange offen.' : 'Kehre nach dem Verschicken gleich hierher zurück. Das Spiel muss offen bleiben.'; if (team) waiting(); showSeats(); }
+      if (r === 'h') { $('fText').textContent = pair() ? 'Warte auf deinen Freund. Dein Code:' : 'Gib den anderen diesen Code:'; $('fCode').textContent = c; $('bInvite').textContent = 'Einladung senden'; $('bInvite').hidden = inArtifact(); $('fHow').textContent = inArtifact() ? 'Die anderen öffnen dieselbe Seite, tippen auf „Mehrspieler“ und geben den Code ein. Lass das Spiel solange offen.' : 'Kehre nach dem Verschicken gleich hierher zurück. Das Spiel muss offen bleiben.'; if (team) waiting(); showSeats(); }
       else setTimeout(() => { if (id === attempt && !heard) fail('none'); }, 15000);
       pulse();
     } catch (e) {

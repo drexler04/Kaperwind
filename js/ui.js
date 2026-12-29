@@ -9,7 +9,7 @@ let squad = null, grouped = store.get('grouped', false);
 const squadOf = s => isMerchant(s) ? 'H' : s.grp || 'A', inSquad = k => fleet(1).filter(s => squadOf(s) === k), picked = s => squad ? !isMerchant(s) && (squad === 'all' || squadOf(s) === squad) : sel.has(s.id);
 const COL = ['#e9dcb8', '#2a66b8', '#b3301f', '#2c8a3c', '#d08f10', '#7a35a8'], LIGHT_COL = ['#fff3cf', '#6aa8f5', '#ff6a4f', '#6fd07c', '#ffd048', '#c78af0'], LIV = ['trade', 'own', 'pirate', 'green', 'gold', 'violet'], COLNAME = ['', 'Blau', 'Rot', 'Grün', 'Gold', 'Violett'];
 const col = s => COL[s && G.look[s]], lcol = s => LIGHT_COL[s && G.look[s]], foe = s => foes(s, 1);
-const menu = () => ['title', 'friend', 'camp', 'stats'].includes(mode); // Startbild und Menüs: keine Spielanzeige
+const menu = () => ['title', 'solo', 'help', 'friend', 'camp', 'stats'].includes(mode); // Startbild und Menüs: keine Spielanzeige
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 function resize() { VW = innerWidth; VH = innerHeight; DPR = Math.min(2, devicePixelRatio || 1); over.width = VW * DPR; over.height = VH * DPR; setZoom(zoom); }
@@ -38,9 +38,9 @@ function drawWorld() {
   wx.globalAlpha = 1;
   if (!menu()) for (const s of G.ships) if (s.side === 1 && s.hp > 0 && picked(s)) { ring(s, L, T, '#ffe27a', 1); if (s.path.length && !s.target) { const p = s.path[s.path.length - 1]; const x = isoX(p.x, p.y) - L, y = isoY(p.x, p.y) - T; wx.strokeStyle = '#ffe27a'; wx.lineWidth = 1; wx.beginPath(); wx.ellipse(x, y, 6, 3, 0, 0, 7); wx.stroke(); } }
   // Reparaturkreis: nur an eigenen und verbündeten Häfen, wenn ein beschädigtes eigenes Schiff in der Nähe ist
-  if (mode !== 'title' && mode !== 'friend') { const hurt = G.ships.filter(s => s.side === 1 && s.hp > 0 && s.hp < s.max * .9); for (const p of G.ports) if (p.own && !foes(p.own, 1) && !(p.side && G.out[p.side]) && hurt.some(s => Math.hypot(s.x - p.dx, s.y - p.dy) < 13)) mend(p, L, T); }
+  if (!menu()) { const hurt = G.ships.filter(s => s.side === 1 && s.hp > 0 && s.hp < s.max * .9); for (const p of G.ports) if (p.own && !foes(p.own, 1) && !(p.side && G.out[p.side]) && hurt.some(s => Math.hypot(s.x - p.dx, s.y - p.dy) < 13)) mend(p, L, T); }
   // Eroberungskreis: an Häfen, die man einnehmen kann, sobald ein eigenes Schiff in der Nähe ist
-  if (mode !== 'title' && mode !== 'friend') for (const p of G.ports) if (!p.side && (!p.own || foe(p.own)) && warships(1).some(s => Math.hypot(s.x - p.dx, s.y - p.dy) < 13)) seize(p, L, T);
+  if (!menu()) for (const p of G.ports) if (!p.side && (!p.own || foe(p.own)) && warships(1).some(s => Math.hypot(s.x - p.dx, s.y - p.dy) < 13)) seize(p, L, T);
   if (G.trade && !menu()) drawLanes(L, T);
   const tg = new Set(G.ships.filter(s => s.side === 1 && picked(s) && (s.target || s.prey)).map(s => s.prey || s.target)); for (const e of tg) if (seen(e) || e.tower) ring(e, L, T, '#ff5a3c', e.tower ? 1.3 : 1.05);
   // Objekte und Schiffe nach Tiefe
@@ -257,19 +257,21 @@ HOOK.won = (w, why) => {
 };
 
 /* ---------- Ablauf ---------- */
-function show(m) { mode = m; if (m === 'title') offer(); if (m === 'play') guard(); awake(); ptr.clear(); $('start').hidden = m !== 'title'; $('camp').hidden = m !== 'camp'; $('stats').hidden = m !== 'stats'; $('brief').hidden = m !== 'brief'; $('paused').hidden = m !== 'pause' && m !== 'menu'; $('friend').hidden = m !== 'friend'; $('end').hidden = m !== 'end'; for (const i of ['top', 'map', 'bar']) $(i).hidden = menu(); if (menu()) $('aim').hidden = true; if (m !== 'play') { port = null; $('port').hidden = $('bPort').hidden = true; $('hint').hidden = true; $('bHome').hidden = $('ship').hidden = $('bAlarm').hidden = true; } }
+function show(m) { mode = m; if (m === 'title') offer(); if (m === 'play' || (menu() && m !== 'title')) guard(); awake(); ptr.clear(); $('start').hidden = m !== 'title'; $('solo').hidden = m !== 'solo'; $('help').hidden = m !== 'help'; $('camp').hidden = m !== 'camp'; $('stats').hidden = m !== 'stats'; $('brief').hidden = m !== 'brief'; $('paused').hidden = m !== 'pause' && m !== 'menu'; $('friend').hidden = m !== 'friend'; $('end').hidden = m !== 'end'; for (const i of ['top', 'map', 'bar']) $(i).hidden = menu(); if (menu()) $('aim').hidden = true; if (m !== 'play') { port = null; $('port').hidden = $('bPort').hidden = true; $('hint').hidden = true; $('bHome').hidden = $('ship').hidden = $('bAlarm').hidden = true; } }
 function begin(d, net = null, opt = { kind, board, trade }) { newGame(d?.diff ?? opt.diff ?? diff, d, net, opt); if (opt.look && !G.lv) G.look = opt.look; cardKey = ''; for (const b of $('yard').children) shipIcon(b.querySelector('canvas'), b.dataset.t); pick('all'); cam.free = false; const f = focus(); if (f) { cam.x = isoX(f.x, f.y); cam.y = isoY(f.x, f.y); } setZoom(Math.min(VW, VH) < 560 ? 1 : 1.35); show('play'); drawBar(); }
 // Laufende Runde gegen den Computer sichern: Nach Neuladen oder Absturz bietet die Startseite sie wieder an
 const running = () => ['play', 'pause', 'brief'].includes(mode) && !G.net && !G.over;
 function keep() { if (running()) store.set('round', { at: Date.now(), g: saveGame() }); }
 const kept = () => { const r = store.get('round', null); return r?.g && MAPS[r.g.mode] && Date.now() - r.at < 2592e5 ? r.g : null; };
-function offer() { const g = kept(); $('bResumeR').hidden = !g; if (g) $('bResumeR').textContent = 'Fortsetzen · ' + (MAPS[g.mode].level?.name || { duel: '1 gegen 1', team: '2 gegen 2', ffa: 'Zu fünft' }[g.mode]);
+function offer() { $('campN').textContent = LEVELS.length + ' Levels, zu zweit oder allein'; const g = kept(); $('bResumeR').hidden = !g; if (g) $('bResumeR').textContent = 'Fortsetzen · ' + (MAPS[g.mode].level?.name || { duel: '1 gegen 1', team: '2 gegen 2', ffa: 'Zu fünft' }[g.mode]);
   const t = Team.last(), l = t && Math.max(0, LEVELS.findIndex(l => l.id === t.lv)); $('bTeam').hidden = !t; if (t) $('bTeam').textContent = 'Weiter ' + (t.mate ? 'mit ' + t.mate : 'zu zweit') + ' · Level ' + (l + 1); }
 $('bResumeR').onclick = () => { audio(); try { begin(kept()); $('bPause').click(); } catch { store.set('round', null); demo(); show('title'); } };
 addEventListener('pagehide', keep);
-// Zurück-Geste am Handy (Wischen vom Rand): öffnet im Spiel die Pause, statt die Seite zu schließen
+// Zurück-Geste am Handy (Wischen vom Rand): öffnet im Spiel die Pause und führt in den Menüs eine Seite zurück, statt die Seite zu schließen.
+// Im Warteraum passiert nichts, damit ein eröffnetes Spiel nicht aus Versehen endet
 function guard() { try { if (!history.state?.kw) history.pushState({ kw: 1 }, ''); } catch {} }
-addEventListener('popstate', () => { if (mode === 'play') $('bPause').click(); });
+addEventListener('popstate', () => { if (mode === 'play') $('bPause').click(); else if (mode === 'friend' && !$('fWait').hidden) guard(); else $({ solo: 'oBack', help: 'hBack', friend: 'bBack', camp: 'kBack', stats: 'sBack' }[mode])?.click(); });
+$('bSolo').onclick = () => { audio(); show('solo'); }; $('bHelp').onclick = () => show('help'); $('oBack').onclick = $('hBack').onclick = () => show('title');
 $('bStart').onclick = () => { audio(); begin(); }; const toTitle = () => { if (G.net === 'guest') store.set('crew', null); const l = G.lv && G.net !== 'guest'; Net.leave(); demo(); if (l) openCamp(); else show('title'); }; $('bLeave').onclick = toTitle;
 $('bAgain').onclick = () => { if (G.back) { Net.join(G.back); return; } const k = G.lv && (G.won && nextLevel()?.id || G.lv.id); if (Net.on && G.net === 'host' && G.P > 2) Net.rematch(k || undefined); else if (k && !G.net) { const next = k !== G.lv.id; begin(null, null, { kind: k }); if (next) openBrief(); } else if (Net.on && G.net) { $('bAgain').textContent = 'Warte auf deinen Freund …'; $('bAgain').disabled = true; Net.rematch(); } else toTitle(); };
 $('bPause').onclick = () => { if (mode === 'play' && !G.over) { $('pauseG').hidden = !G.lv; if (G.lv) $('pauseG').textContent = 'Auftrag: ' + G.lv.goal; $('pauseT').textContent = G.net ? 'Kurs halten!' : 'Pause'; $('pauseP').hidden = !G.net; $('pauseP').textContent = G.P > 2 ? (G.net === 'host' ? 'Das Spiel läuft weiter. Gehst du, endet es für alle.' : 'Das Spiel läuft weiter. Gehst du, übernimmt der Computer deine Flotte.') : 'Gegen einen Freund läuft das Spiel weiter.'; show(G.net ? 'menu' : 'pause'); } }; $('bResume').onclick = () => { audio(); show('play'); }; $('bQuit').onclick = () => { if (G.net && G.P > 2) toTitle(); else if (G.net === 'guest') { Net.act('q'); show('play'); } else finish(2, 'quit'); };
@@ -280,7 +282,12 @@ const BOARDS = document.querySelectorAll('.swt[data-s=board]'), setBoard = on =>
 // Handel genauso
 const TRADES = document.querySelectorAll('.swt[data-s=trade]'), setTrade = on => { trade = on; store.set('trade', on); for (const b of TRADES) { b.setAttribute('aria-checked', on); b.querySelector('em').textContent = on ? 'An' : 'Aus'; } }; for (const b of TRADES) b.onclick = () => setTrade(!trade); setTrade(trade);
 const setKind = k => { kind = k; store.set('kind', k); for (const b of document.querySelectorAll('.kinds button')) { b.classList.toggle('on', b.dataset.k === k); b.setAttribute('aria-pressed', b.dataset.k === k); } $('about').textContent = { duel: 'Zerstöre alle Kanonentürme deines Gegners, bevor deine eigenen fallen.', team: 'Zwei Kapitäne gegen zwei. Ein Team verliert, wenn beide Häfen gefallen sind.', ffa: 'Fünf Kapitäne, jeder gegen jeden. Wer alle Türme daheim verliert, scheidet aus.' }[k]; $('fDiff').hidden = k === 'duel'; if (MAP !== k) demo(); };
-for (const b of document.querySelectorAll('.kinds button')) b.onclick = () => setKind(b.dataset.k);
+// Wimpel in den Spielerfarben zeigen den Modus auf einen Blick
+const FLAGS = { duel: [[1], [2]], team: [[1, 1], [2, 2]], ffa: [[1, 2, 3, 4, 5]] };
+for (const b of document.querySelectorAll('.kinds button')) {
+  let x = 2, d = ''; for (const t of FLAGS[b.dataset.k]) { for (const c of t) { d += `<path d="M${x} 1v18" stroke="#8d682f" stroke-width="2"/><path d="M${x + 1} 2l12 4.5-12 4.5z" fill="${COL[c]}" stroke="#2b170a" stroke-width=".8"/>`; x += 17; } x += 12; }
+  b.insertAdjacentHTML('afterbegin', `<svg viewBox="0 0 ${x - 14} 20" aria-hidden="true">${d}</svg>`); b.onclick = () => setKind(b.dataset.k);
+}
 /* ---------- Kampagne ---------- */
 // Auftrag vor dem Level. Zu zweit geht es los, wenn beide bereit sind (G.wait, siehe net.js), solange steht das Spiel
 function openBrief() {

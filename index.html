@@ -6,7 +6,7 @@
 <meta name="claude:search" content="Seeschlacht-Spiel im Browser: ein Echtzeit-Strategiespiel mit Segelschiffen und Kanonen in isometrischer 90er-Jahre-Grafik. Man tippt Schiffe an, schickt sie übers Meer, erobert Häfen, baut neue Schiffe und zerstört in zehn Minuten die Kanonentürme des Computergegners. Eins gegen eins, zwei gegen zwei oder zu fünft jeder gegen jeden, gegen den Computer oder per Code mit Freunden. Für Handy und Computer.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700&family=Almendra:wght@700&display=swap">
-<link rel="stylesheet" href="css/spiel.css?v=30">
+<link rel="stylesheet" href="css/spiel.css?v=31">
 </head>
 <body>
 <canvas id="world"></canvas><canvas id="over"></canvas>
@@ -44,36 +44,60 @@
 <section id="start" class="veil">
   <div class="sheet">
     <h1>Kaperwind</h1>
-    <div class="kinds" role="group" aria-label="Modus"><button data-k="duel">1 gegen 1</button><button data-k="team">2 gegen 2</button><button data-k="ffa">Jeder gegen jeden</button></div>
-    <p id="about"></p>
+    <button id="bTeam" class="go green" hidden></button>
+    <button id="bResumeR" class="go green" hidden></button>
+    <div class="doors">
+      <button id="bSolo"><svg><use href="#i-ship"/></svg><span><b>Einzelspieler</b>Schnelle Partie gegen den Computer</span></button>
+      <button id="bFriend" class="red"><svg><use href="#i-ships"/></svg><span><b>Mehrspieler</b>Mit Freunden per Code oder Link</span></button>
+      <button id="bCamp" class="green"><svg><use href="#i-map"/></svg><span><b>Kampagne</b><span id="campN"></span></span></button>
+    </div>
+    <div class="foot"><button id="bHelp">So geht's</button><small id="ver"></small></div>
+  </div>
+</section>
+<section id="help" class="veil" hidden><div class="sheet">
+  <h2>So geht's</h2>
     <ul>
       <li><svg><use href="#i-anchor"/></svg><span><b>Segeln:</b> Schiff antippen, dann aufs Meer tippen. Mit einem Finger verschiebst du die Karte, mit zwei Fingern zoomst du.</span></li>
       <li><svg><use href="#i-cannon"/></svg><span><b>Angreifen:</b> Feindliche Schiffe oder Türme antippen. Gefeuert wird zur Seite, der Breitseite-Knopf lässt alle Schiffe sofort schießen, auf Schiffe doppelt.</span></li>
       <li><svg><use href="#i-gold"/></svg><span><b>Häfen erobern:</b> Dort ankern, bis die Flagge deine Farbe hat. Das bringt Gold. Eigene Häfen antippen, um sie auszubauen. Handelsschiffe kapern bringt Extragold. Nach zwei Minuten taucht die Schatzinsel auf.</span></li>
     </ul>
-    <div id="diff" class="diff" role="group" aria-label="Schwierigkeit"><button data-d="0">Leicht</button><button data-d="1">Mittel</button><button data-d="2">Schwer</button></div>
-    <div class="swts"><button id="sBoard" class="swt" data-s="board" type="button" role="switch" aria-checked="false"><svg><use href="#i-hook"/></svg><span><b>Entern</b><small>Schiffe kapern</small></span><em>Aus</em></button><button id="sTrade" class="swt" data-s="trade" type="button" role="switch" aria-checked="false"><svg><use href="#i-gold"/></svg><span><b>Handel</b><small>Händler und Kai</small></span><em>Aus</em></button></div>
-    <button id="bTeam" class="go green" hidden></button>
-    <button id="bResumeR" class="go green" hidden></button>
-    <button id="bStart" class="go">Gegen Computer</button>
-    <button id="bFriend" class="go red">Mit Freunden</button>
-    <button id="bCamp" class="go green">Kampagne zu zweit</button>
-    <small id="ver"></small>
+  <button id="hBack" class="go">Zurück</button>
+</div></section>
+<section id="solo" class="veil" hidden><div class="sheet pick">
+  <div class="head"><button id="oBack">Zurück</button><h2>Einzelspieler</h2></div>
+  <div class="cols">
+    <div>
+      <h3>Modus</h3>
+      <div class="kinds" role="group" aria-label="Modus"><button data-k="duel">1 gegen 1</button><button data-k="team">2 gegen 2</button><button data-k="ffa">Jeder gegen jeden</button></div>
+      <p id="about"></p>
+    </div>
+    <div>
+      <h3>Schwierigkeit</h3>
+      <div class="diff" role="group" aria-label="Schwierigkeit"><button data-d="0">Leicht</button><button data-d="1">Mittel</button><button data-d="2">Schwer</button></div>
+      <h3>Extras</h3>
+      <div class="swts"><button id="sBoard" class="swt" data-s="board" type="button" role="switch" aria-checked="false"><svg><use href="#i-hook"/></svg><span><b>Entern</b><small>Schiffe kapern</small></span><em>Aus</em></button><button id="sTrade" class="swt" data-s="trade" type="button" role="switch" aria-checked="false"><svg><use href="#i-gold"/></svg><span><b>Handel</b><small>Händler, Kai</small></span><em>Aus</em></button></div>
+      <button id="bStart" class="go">Los geht's</button>
+    </div>
   </div>
-</section>
-<section id="friend" class="veil" hidden><div class="sheet small">
-  <h2>Mit Freunden</h2>
-  <div id="fPick">
-    <label for="nick">Dein Name</label><input id="nick" class="field" maxlength="12" autocomplete="nickname" placeholder="Kapitän">
-    <div class="kinds" role="group" aria-label="Modus"><button data-k="duel">1 gegen 1</button><button data-k="team">2 gegen 2</button><button data-k="ffa">Jeder gegen jeden</button></div>
-    <div id="fDiff"><b>Computerstärke</b><div class="diff" role="group" aria-label="Computerstärke"><button data-d="0">Leicht</button><button data-d="1">Mittel</button><button data-d="2">Schwer</button></div></div>
-    <div class="swts"><button id="fBoard" class="swt" data-s="board" type="button" role="switch" aria-checked="false"><svg><use href="#i-hook"/></svg><span><b>Entern</b><small>Schiffe kapern</small></span><em>Aus</em></button><button id="fTrade" class="swt" data-s="trade" type="button" role="switch" aria-checked="false"><svg><use href="#i-gold"/></svg><span><b>Handel</b><small>Händler und Kai</small></span><em>Aus</em></button></div>
-    <button id="bHost" class="go">Spiel eröffnen</button>
-    <form id="fJoin"><label for="code">Oder mit Code beitreten</label><div><input id="code" class="field" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD"><button class="go red">Beitreten</button></div></form>
+</div></section>
+<section id="friend" class="veil" hidden><div class="sheet pick">
+  <div class="head"><button id="bBack">Zurück</button><h2>Mehrspieler</h2></div>
+  <div id="fPick" class="cols">
+    <div>
+      <h3>Modus</h3>
+      <div class="kinds" role="group" aria-label="Modus"><button data-k="duel">1 gegen 1</button><button data-k="team">2 gegen 2</button><button data-k="ffa">Jeder gegen jeden</button></div>
+      <div class="name"><label for="nick">Dein Name</label><input id="nick" class="field" maxlength="12" autocomplete="nickname" placeholder="Kapitän"></div>
+    </div>
+    <div>
+      <div id="fDiff"><h3>Computerstärke</h3><div class="diff" role="group" aria-label="Computerstärke"><button data-d="0">Leicht</button><button data-d="1">Mittel</button><button data-d="2">Schwer</button></div></div>
+      <h3>Extras</h3>
+      <div class="swts"><button id="fBoard" class="swt" data-s="board" type="button" role="switch" aria-checked="false"><svg><use href="#i-hook"/></svg><span><b>Entern</b><small>Schiffe kapern</small></span><em>Aus</em></button><button id="fTrade" class="swt" data-s="trade" type="button" role="switch" aria-checked="false"><svg><use href="#i-gold"/></svg><span><b>Handel</b><small>Händler, Kai</small></span><em>Aus</em></button></div>
+      <button id="bHost" class="go red">Spiel eröffnen</button>
+      <form id="fJoin"><input id="code" class="field" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Code" aria-label="Code"><button class="go red">Beitreten</button></form>
+    </div>
   </div>
-  <div id="fWait" hidden><p id="fText"></p><output id="fCode"></output><p id="fTeam" hidden></p><button id="bInvite" class="go" hidden>Einladung senden</button><ol id="seats" hidden></ol><div id="wDiff" hidden><b>Computerstärke</b><div class="diff" role="group" aria-label="Computerstärke"><button data-d="0">Leicht</button><button data-d="1">Mittel</button><button data-d="2">Schwer</button></div></div><div class="swts"><button id="wBoard" class="swt" data-s="board" type="button" role="switch" hidden aria-checked="false"><svg><use href="#i-hook"/></svg><span><b>Entern</b><small>Schiffe kapern</small></span><em>Aus</em></button><button id="wTrade" class="swt" data-s="trade" type="button" role="switch" hidden aria-checked="false"><svg><use href="#i-gold"/></svg><span><b>Handel</b><small>Händler und Kai</small></span><em>Aus</em></button></div><p id="fHow"></p><button id="bNew" class="plain" hidden>Mit jemand anderem spielen</button><button id="bGo" class="go red" hidden>Runde starten</button></div>
+  <div id="fWait" hidden><p id="fText"></p><output id="fCode"></output><p id="fTeam" hidden></p><button id="bInvite" class="go" hidden>Einladung senden</button><ol id="seats" hidden></ol><div id="wDiff" hidden><b>Computerstärke</b><div class="diff" role="group" aria-label="Computerstärke"><button data-d="0">Leicht</button><button data-d="1">Mittel</button><button data-d="2">Schwer</button></div></div><div class="swts"><button id="wBoard" class="swt" data-s="board" type="button" role="switch" hidden aria-checked="false"><svg><use href="#i-hook"/></svg><span><b>Entern</b><small>Schiffe kapern</small></span><em>Aus</em></button><button id="wTrade" class="swt" data-s="trade" type="button" role="switch" hidden aria-checked="false"><svg><use href="#i-gold"/></svg><span><b>Handel</b><small>Händler, Kai</small></span><em>Aus</em></button></div><p id="fHow"></p><button id="bNew" class="plain" hidden>Mit jemand anderem spielen</button><button id="bGo" class="go red" hidden>Runde starten</button></div>
   <p id="fErr" role="alert"></p>
-  <button id="bBack" class="plain">Zurück</button>
 </div></section>
 <section id="camp" class="veil" hidden><div class="sheet small">
   <h2>Kampagne</h2>
@@ -108,20 +132,23 @@
   <symbol id="i-mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/><path d="m15.500 9.500 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
   <symbol id="i-house" viewBox="0 0 24 24"><path d="M3 12 12 4l9 8M6 10.500V20h12v-9.500M10 20v-5h4v5" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linejoin="round" stroke-linecap="round"/></symbol>
   <symbol id="i-tower" viewBox="0 0 24 24"><path d="M5 3h3v2.500h2.500V3h3v2.500H16V3h3v6l-2 2v10H7V11L5 9z" fill="currentColor"/><path d="M10.500 21v-4a1.500 1.500 0 0 1 3 0v4z" fill="#3a2413"/></symbol>
+  <symbol id="i-ship" viewBox="0 0 24 24"><path d="M2 16h20l-3 5H6zM12 2v14M12 3c5 2 7 6 7 10h-7M10 6c-3 2-5 4-5 7h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-ships" viewBox="0 0 24 24"><path d="M1 17h10l-2 4H3zM13 17h10l-2 4h-6zM6 6v11M6 7c3 1 4 4 4 7H6M18 6v11M18 7c-3 1-4 4-4 7h4M6 2l3 1.500L6 5M18 2l-3 1.500L18 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="M2 5l6-2 8 3 6-2v15l-6 2-8-3-6 2zM8 3v15M16 6v15" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
   <symbol id="i-target" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="6"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/></g></symbol>
 </svg>
-<script src="js/gfx.js?v=30"></script>
-<script src="js/world.js?v=30"></script>
-<script src="js/levels.js?v=30"></script>
-<script src="js/levels2.js?v=30"></script>
-<script src="js/game.js?v=30"></script>
-<script src="js/board.js?v=30"></script>
-<script src="js/trade.js?v=30"></script>
-<script src="js/rules2.js?v=30"></script>
-<script src="js/team.js?v=30"></script>
-<script src="js/net.js?v=30"></script>
-<script src="js/ui3.js?v=30"></script>
-<script src="js/ui.js?v=30"></script>
-<script src="js/ui2.js?v=30"></script>
+<script src="js/gfx.js?v=31"></script>
+<script src="js/world.js?v=31"></script>
+<script src="js/levels.js?v=31"></script>
+<script src="js/levels2.js?v=31"></script>
+<script src="js/game.js?v=31"></script>
+<script src="js/board.js?v=31"></script>
+<script src="js/trade.js?v=31"></script>
+<script src="js/rules2.js?v=31"></script>
+<script src="js/team.js?v=31"></script>
+<script src="js/net.js?v=31"></script>
+<script src="js/ui3.js?v=31"></script>
+<script src="js/ui.js?v=31"></script>
+<script src="js/ui2.js?v=31"></script>
 </body>
 </html>
