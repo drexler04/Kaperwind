@@ -28,15 +28,26 @@ const Net = (() => {
     ch.presence({ r }); return { send(s, seats) { ch.presence(seats ? { s, m: seats } : { s }).catch(() => {}); }, close() { off(); setTimeout(() => ch.leave().catch(() => {}), 250); } };
   }
   const script = src => new Promise((ok, no) => { if (window.Peer) return ok(); const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('lib')); document.head.append(s); });
+  // Gast sucht den Gastgeber, bei einem Fehlschlag noch ein zweites Mal. Hat der Gastgeber geantwortet und es klappt trotzdem nicht,
+  // kommen die Handys nicht direkt zueinander (Fehler 'direkt', etwa Gäste-WLAN oder VPN)
+  async function reach(peer, id) {
+    for (let i = 0; ; i++) {
+      const k = peer.connect(id, { reliable: true }), found = () => !!k?.peerConnection?.remoteDescription; if (!k) throw new Error('dienst'); let hit = false;
+      const look = setInterval(() => { if (!hit && found() && role === 'g' && id.endsWith(code.toLowerCase())) { hit = true; $('fText').textContent = 'Spiel gefunden. Verbinde die Handys …'; } }, 300);
+      try { await timeout(new Promise((ok, no) => { k.on('open', ok); k.on('error', no); peer.on('error', no); }), 12000); return k; }
+      catch (e) { hit ||= found(); try { k.close(); } catch {} if (i || peer.destroyed) throw hit ? new Error('direkt') : e.message === 'timeout' ? new Error('still') : e; await new Promise(z => setTimeout(z, 2000)); if (peer.destroyed) throw e; if (peer.disconnected) await new Promise(z => setTimeout(z, 2000)); }
+      finally { clearInterval(look); }
+    }
+  }
   async function openPeer(c, r) {
     await script('js/lib/peerjs.min.js');
     const peer = r === 'h' ? new Peer('kaperwind-' + c.toLowerCase(), window.KAPER_PEER || {}) : new Peer(window.KAPER_PEER || {}), conns = new Map(); let shut = false;
     const use = k => { conns.set(k.peer, k); k.on('data', d => { if (r === 'h') receive(d, k.peer); else receive(d, num(d?.me)); }); k.on('close', () => { if (!shut && conns.get(k.peer) === k) { conns.delete(k.peer); receive({ bye: 2 }, k.peer); } }); };
     try {
-      await timeout(new Promise((ok, no) => { peer.on('open', ok); peer.on('error', no); }), 15000);
+      await timeout(new Promise((ok, no) => { peer.on('open', ok); peer.on('error', no); }), 15000).catch(e => { throw e.message === 'timeout' ? new Error('dienst') : e; });
       peer.on('disconnected', () => { if (!shut && !peer.destroyed) setTimeout(() => { try { if (!shut) peer.reconnect(); } catch {} }, 1500); });
       if (r === 'h') peer.on('connection', k => k.on('open', () => use(k)));
-      else { const k = peer.connect('kaperwind-' + c.toLowerCase(), { reliable: true }); await timeout(new Promise((ok, no) => { k.on('open', ok); k.on('error', no); peer.on('error', no); }), 20000); use(k); }
+      else use(await reach(peer, 'kaperwind-' + c.toLowerCase()));
     } catch (e) { shut = true; peer.destroy(); throw e; }
     return { send(s, seats) { for (const [id, k] of conns) { if (!k.open || k.bufferSize > 15) continue; if (!seats || s.bye) k.send(s); else if (seats[id]) k.send({ ...s, me: seats[id] }); else if (s.free === 0) k.send({ full: 1 }); } }, close() { shut = true; setTimeout(() => peer.destroy(), 250); } };
   }
@@ -50,12 +61,12 @@ const Net = (() => {
       pulse();
     } catch (e) {
       if (id !== attempt) return; if (r === 'h' && e?.type === 'unavailable-id') { host(lobby); return; }
-      fail(e?.message === 'room' ? 'room' : e?.type === 'peer-unavailable' ? 'none' : 'net');
+      fail(['room', 'dienst', 'direkt'].includes(e?.message) ? e.message : e?.type === 'peer-unavailable' || e?.message === 'still' ? 'none' : 'net');
     }
   }
   function fail(why) {
     if (started) return; leave(); $('fPick').hidden = false; $('fWait').hidden = true;
-    err({ room: 'Hier klappt die Verbindung nicht. Ihr müsst alle bei Claude angemeldet sein und Zugriff auf diese Seite haben.', none: 'Unter diesem Code wartet gerade niemand. Prüfe den Code und ob das Spiel beim Freund noch offen ist.', full: 'Dieses Spiel ist voll oder läuft schon.', bye: 'Der Gastgeber hat das Spiel geschlossen.' }[why] || 'Keine Verbindung. Prüfe das Internet und versucht es im selben WLAN.');
+    err({ room: 'Hier klappt die Verbindung nicht. Ihr müsst alle bei Claude angemeldet sein und Zugriff auf diese Seite haben.', none: 'Unter diesem Code wartet gerade niemand. Prüfe den Code und ob das Spiel beim Freund noch offen ist.', full: 'Dieses Spiel ist voll oder läuft schon.', bye: 'Der Gastgeber hat das Spiel geschlossen.', dienst: 'Der Dienst, der die Handys verbindet, antwortet gerade nicht. Versucht es in ein paar Minuten noch einmal.', direkt: 'Spiel gefunden, aber die Handys kommen nicht direkt zueinander. Schaltet VPN aus, nutzt kein Gäste-WLAN oder verbindet euch über den Hotspot eines Handys.' }[why] || 'Keine Verbindung. Prüfe das Internet und versucht es noch einmal.');
   }
   function leave() {
     attempt++; if (link) { link.send({ bye: 1 }, role === 'h' ? {} : null); link.close(); } link = role = null; started = false; $('lost').hidden = true; HOOK.tell = HOOK.shot = null;
@@ -215,7 +226,13 @@ const Net = (() => {
     $('bRetry').onclick = () => { show('friend'); connect('g', code); };
     $('bLost').onclick = () => { store.set('crew', null); leave(); demo(); show('title'); };
     $('bInvite').onclick = async () => { const text = 'Komm zur Seeschlacht in Kaperwind! Code: ' + code; try { if (navigator.share) await navigator.share({ title: 'Kaperwind', text, url: url() }); else { await navigator.clipboard.writeText(url()); $('bInvite').textContent = 'Link kopiert'; } } catch (e) { if (e?.name !== 'AbortError') $('fHow').textContent = url(); } };
-    const h = /^#kw-([a-z0-9]{4})$/i.exec(location.hash); if (h) { open(); $('code').value = clean(h[1]); }
+    // Einladung öffnen. Ist das Spiel im selben Tab schon offen, lädt der Browser für den Link nicht neu, er meldet nur popstate.
+    // Der Vermerk inv verhindert, dass die Zurück-Geste eine alte Einladung noch einmal öffnet
+    const invited = () => {
+      const h = /^#kw-([a-z0-9]{4})$/i.exec(location.hash), c = h && clean(h[1]); if (!h || history.state) return h; try { history.replaceState({ inv: 1 }, ''); } catch {}
+      if (role && code === c) return h; if (!menu()) { keep(); leave(); demo(); } else leave(); open(); $('code').value = c; return h;
+    };
+    addEventListener('popstate', invited); const h = invited(); if (h && !$('code').value) { open(); $('code').value = clean(h[1]); }
     const crew = store.get('crew', null); if (!h && crew?.code && Date.now() - crew.at < 12e5) { open(); $('code').value = clean(String(crew.code)); err('Dein Spiel läuft vielleicht noch. Tippe auf Beitreten, um wieder einzusteigen.'); }
     addEventListener('pagehide', () => link?.send({ bye: 2 }, role === 'h' ? {} : null));
   }
