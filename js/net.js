@@ -54,7 +54,7 @@ const Net = (() => {
   function knock(k) {
     if (started) return; const n = attempt, tell = t => { if (n === attempt && !started) $('fHow').textContent = t; };
     tell('Jemand will beitreten. Verbinde die Handys …');
-    const late = setTimeout(() => tell('Jemand wollte beitreten, aber die Handys kommen nicht zueinander. Lass das Spiel offen und versucht es noch einmal.'), 14000); k.on('open', () => { clearTimeout(late); tell(''); });
+    const late = setTimeout(() => tell('Jemand wollte beitreten, aber die Handys kommen nicht zueinander. Lass das Spiel offen. Seid ihr im selben WLAN, soll dein Freund auf mobile Daten wechseln und noch einmal beitreten.'), 14000); k.on('open', () => { clearTimeout(late); tell(''); });
   }
   async function openPeer(c, r) {
     const [iceServers] = await Promise.all([servers(), script('js/lib/peerjs.min.js')]), opt = { config: { iceServers }, ...window.KAPER_PEER };
@@ -83,7 +83,7 @@ const Net = (() => {
   }
   function fail(why) {
     if (started) return; leave(); $('fPick').hidden = false; $('fWait').hidden = true;
-    err({ room: 'Hier klappt die Verbindung nicht. Ihr müsst alle bei Claude angemeldet sein und Zugriff auf diese Seite haben.', none: 'Unter diesem Code wartet gerade niemand. Prüfe den Code und ob das Spiel beim Freund noch offen ist.', full: 'Dieses Spiel ist voll oder läuft schon.', bye: 'Der Gastgeber hat das Spiel geschlossen.', dienst: 'Der Dienst, der die Handys verbindet, antwortet gerade nicht. Versucht es in ein paar Minuten noch einmal.', direkt: 'Spiel gefunden, aber die Handys kommen nicht zueinander. Schaltet VPN aus oder verbindet euch über den Hotspot eines Handys.' }[why] || 'Keine Verbindung. Prüfe das Internet und versucht es noch einmal.');
+    err({ room: 'Hier klappt die Verbindung nicht. Ihr müsst alle bei Claude angemeldet sein und Zugriff auf diese Seite haben.', none: 'Unter diesem Code wartet gerade niemand. Prüfe den Code und ob das Spiel beim Freund noch offen ist.', full: 'Dieses Spiel ist voll oder läuft schon.', bye: 'Der Gastgeber hat das Spiel geschlossen.', dienst: 'Der Dienst, der die Handys verbindet, antwortet gerade nicht. Versucht es in ein paar Minuten noch einmal.', direkt: 'Spiel gefunden, aber die Handys kommen nicht zueinander. Seid ihr im selben WLAN, schaltet auf einem Handy das WLAN aus und nutzt dort mobile Daten.' }[why] || 'Keine Verbindung. Prüfe das Internet und versucht es noch einmal.');
   }
   function leave() {
     attempt++; if (link) { link.send({ bye: 1 }, role === 'h' ? {} : null); link.close(); } link = role = null; started = false; $('lost').hidden = true; HOOK.tell = HOOK.shot = null;
